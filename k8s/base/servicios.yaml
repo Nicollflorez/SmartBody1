@@ -15,6 +15,8 @@ data:
   SMARTBODY_URL_AUTH: http://auth:8080
   SMARTBODY_URL_PLANES: http://planes:8080
   SMARTBODY_URL_PROGRESO: http://progreso:8080
+  # Agentes adaptativos: "false" desactiva los ajustes automaticos sin tocar el resto.
+  SMARTBODY_AGENTES_ENABLED: "true"
 ---
 # ---------------------------------------------------------------- auth
 apiVersion: v1

@@ -20,6 +20,8 @@ x-servicio: &servicio
     SMARTBODY_URL_AUTH: http://auth:8080
     SMARTBODY_URL_PLANES: http://planes:8080
     SMARTBODY_URL_PROGRESO: http://progreso:8080
+    # Agentes adaptativos: con false la app se comporta como antes de los agentes.
+    SMARTBODY_AGENTES_ENABLED: ${SMARTBODY_AGENTES_ENABLED:-true}
   depends_on:
     mysql:
       condition: service_healthy
@@ -37,6 +39,7 @@ services:
       - ./database/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./database/02_datos_iniciales.sql:/docker-entrypoint-initdb.d/02_datos_iniciales.sql:ro
       - ./database/03_predicciones.sql:/docker-entrypoint-initdb.d/03_predicciones.sql:ro
+      - ./database/04_agentes.sql:/docker-entrypoint-initdb.d/04_agentes.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-smartbody}"]
       interval: 10s
