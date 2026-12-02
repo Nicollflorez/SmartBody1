@@ -14,7 +14,13 @@ public interface GeneradorPlanNutricional {
 
     int caloriasObjetivo(SolicitudNutricion solicitud);
 
+    /** Gasto diario estimado en kcal, sin el ajuste del objetivo (base del balance energetico). */
+    int gastoEstimado(SolicitudNutricion solicitud);
+
     List<AlimentoPlanificado> generar(SolicitudNutricion solicitud, List<Alimento> catalogo);
+
+    /** Plan con unas calorias concretas en lugar de las calculadas por el objetivo. */
+    List<AlimentoPlanificado> generar(SolicitudNutricion solicitud, List<Alimento> catalogo, int calorias);
 
     /** Alimentos compatibles del mismo grupo, adecuados para esa comida, que pueden reemplazar a {@code actual}. */
     List<Alimento> alternativas(Alimento actual, MomentoComida momento, Set<Long> excluidos,

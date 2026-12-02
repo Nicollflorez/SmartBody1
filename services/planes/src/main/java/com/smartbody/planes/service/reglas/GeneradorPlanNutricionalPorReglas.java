@@ -1,7 +1,9 @@
 package com.smartbody.planes.service.reglas;
 
+import com.smartbody.comun.nutricion.ReglasSeguridadNutricion;
 import com.smartbody.planes.entity.Alimento;
 import com.smartbody.planes.entity.MomentoComida;
+import com.smartbody.planes.entity.Sexo;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -28,7 +30,8 @@ import java.util.Set;
 @Component
 public class GeneradorPlanNutricionalPorReglas implements GeneradorPlanNutricional {
 
-    static final int CALORIAS_MINIMAS = 1200;
+    /** Minimo para mujeres y otras opciones; los hombres tienen 1.500 (ver ReglasSeguridadNutricion). */
+    static final int CALORIAS_MINIMAS = ReglasSeguridadNutricion.CALORIAS_MINIMAS_MUJER;
     private static final double DENSIDAD_MAXIMA_SNACK = 600;
     private static final double DENSIDAD_ACEITE = 800;
     private static final double LITROS_POR_VASO = 0.25;
@@ -61,6 +64,18 @@ public class GeneradorPlanNutricionalPorReglas implements GeneradorPlanNutricion
 
     @Override
     public int caloriasObjetivo(SolicitudNutricion solicitud) {
+        double ajusteObjetivo = switch (solicitud.objetivo()) {
+            case "PERDER_PESO" -> 0.85;
+            case "GANAR_MASA" -> 1.10;
+            default -> 1.0;
+        };
+        long calorias = Math.round(gastoEstimado(solicitud) * ajusteObjetivo / 10.0) * 10;
+        return (int) Math.max(caloriasMinimas(solicitud), calorias);
+    }
+
+    /** Gasto diario estimado (Mifflin-St Jeor por actividad), sin el ajuste del objetivo. */
+    @Override
+    public int gastoEstimado(SolicitudNutricion solicitud) {
         double ajusteSexo = switch (solicitud.sexo()) {
             case MASCULINO -> 5;
             case FEMENINO -> -161;
@@ -68,18 +83,22 @@ public class GeneradorPlanNutricionalPorReglas implements GeneradorPlanNutricion
         };
         double metabolismoBasal = 10 * solicitud.pesoKg() + 6.25 * solicitud.alturaCm() - 5 * solicitud.edad() + ajusteSexo;
         double actividad = solicitud.diasPorSemana() <= 2 ? 1.375 : solicitud.diasPorSemana() <= 4 ? 1.55 : 1.725;
-        double ajusteObjetivo = switch (solicitud.objetivo()) {
-            case "PERDER_PESO" -> 0.85;
-            case "GANAR_MASA" -> 1.10;
-            default -> 1.0;
-        };
-        long calorias = Math.round(metabolismoBasal * actividad * ajusteObjetivo / 10.0) * 10;
-        return (int) Math.max(CALORIAS_MINIMAS, calorias);
+        return (int) Math.round(metabolismoBasal * actividad);
+    }
+
+    /** Minimo seguro por sexo: 1.500 kcal para hombres y 1.200 para mujeres u otras opciones. */
+    private static int caloriasMinimas(SolicitudNutricion solicitud) {
+        return ReglasSeguridadNutricion.caloriasMinimas(solicitud.sexo() == Sexo.MASCULINO);
     }
 
     @Override
     public List<AlimentoPlanificado> generar(SolicitudNutricion solicitud, List<Alimento> catalogo) {
-        int calorias = caloriasObjetivo(solicitud);
+        return generar(solicitud, catalogo, caloriasObjetivo(solicitud));
+    }
+
+    /** Plan con unas calorias concretas (los ajustes automaticos de +/-150 kcal usan este metodo). */
+    @Override
+    public List<AlimentoPlanificado> generar(SolicitudNutricion solicitud, List<Alimento> catalogo, int calorias) {
         List<Alimento> compatibles = catalogo.stream()
                 .filter(a -> !a.esIncompatibleCon(solicitud.restriccionIds()))
                 .sorted(Comparator.comparing(Alimento::getId))

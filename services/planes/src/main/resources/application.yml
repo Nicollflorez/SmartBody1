@@ -47,6 +47,14 @@ smartbody:
     token: ${SMARTBODY_INTERNAL_TOKEN:}
   servicios:
     auth: ${SMARTBODY_URL_AUTH:http://localhost:8081}
+    progreso: ${SMARTBODY_URL_PROGRESO:http://localhost:8083}
+  agentes:
+    # Con false, los agentes no proponen ni aplican nada y la app se comporta como antes.
+    enabled: ${SMARTBODY_AGENTES_ENABLED:true}
+    # Probabilidad de explorar una accion al azar (epsilon-greedy).
+    epsilon: ${SMARTBODY_AGENTES_EPSILON:0.1}
+    # Semilla del azar: vacia en produccion; fija solo para reproducir pruebas.
+    semilla: ${SMARTBODY_AGENTES_SEMILLA:}
 
 logging:
   level:

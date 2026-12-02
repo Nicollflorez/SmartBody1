@@ -54,11 +54,39 @@ public class NutricionService {
     @Transactional
     public PlanNutricionalResponse generar(Long usuarioId, PerfilRemoto perfil) {
         PerfilCliente.exigirCompleto(perfil);
+        return crearPlan(usuarioId, perfil, null);
+    }
+
+    /**
+     * Nueva version del plan con otras calorias (ajuste aceptado por el usuario). El plan anterior
+     * queda inactivo; no se edita.
+     */
+    @Transactional
+    public PlanNutricionalResponse generarConCalorias(Long usuarioId, PerfilRemoto perfil, int caloriasObjetivo) {
+        PerfilCliente.exigirCompleto(perfil);
+        return crearPlan(usuarioId, perfil, caloriasObjetivo);
+    }
+
+    /** Calorias actuales del plan activo, o las calculadas si el usuario aun no tiene plan. */
+    @Transactional(readOnly = true)
+    public int caloriasActuales(Long usuarioId, PerfilRemoto perfil) {
+        return planRepository.findFirstByUsuarioIdAndActivoTrueOrderByGeneradoEnDesc(usuarioId)
+                .map(PlanNutricional::getCaloriasObjetivo)
+                .orElseGet(() -> generador.caloriasObjetivo(solicitudDe(perfil)));
+    }
+
+    /** Gasto diario estimado del usuario (base del balance energetico de los ajustes). */
+    public int gastoEstimado(PerfilRemoto perfil) {
+        return generador.gastoEstimado(solicitudDe(perfil));
+    }
+
+    private PlanNutricionalResponse crearPlan(Long usuarioId, PerfilRemoto perfil, Integer caloriasForzadas) {
         Objetivo objetivo = objetivoRepository.findById(perfil.objetivo().id())
                 .orElseThrow(() -> ApiException.solicitudInvalida("El objetivo del perfil no existe en el catálogo."));
         SolicitudNutricion solicitud = solicitudDe(perfil);
+        int calorias = caloriasForzadas != null ? caloriasForzadas : generador.caloriasObjetivo(solicitud);
         List<Alimento> catalogo = alimentoRepository.findAllConIncompatibilidades();
-        List<AlimentoPlanificado> planificados = generador.generar(solicitud, catalogo);
+        List<AlimentoPlanificado> planificados = generador.generar(solicitud, catalogo, calorias);
         if (planificados.isEmpty()) {
             throw ApiException.solicitudInvalida(
                     "No encontramos alimentos compatibles con tus restricciones. Revisa tu perfil.");
@@ -68,7 +96,7 @@ public class NutricionService {
         PlanNutricional plan = new PlanNutricional();
         plan.setUsuarioId(usuarioId);
         plan.setObjetivo(objetivo);
-        plan.setCaloriasObjetivo(generador.caloriasObjetivo(solicitud));
+        plan.setCaloriasObjetivo(calorias);
         for (AlimentoPlanificado planificado : planificados) {
             PlanAlimento item = new PlanAlimento();
             item.setAlimento(planificado.alimento());

@@ -106,6 +106,11 @@ public class Rutina {
         return activa;
     }
 
+    /** Solo lo usan los ajustes: reactivar la version anterior al terminar una semana de descarga. */
+    public void marcarActiva(boolean activa) {
+        this.activa = activa;
+    }
+
     public LocalDateTime getGeneradaEn() {
         return generadaEn;
     }
