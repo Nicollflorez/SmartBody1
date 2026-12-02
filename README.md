@@ -214,6 +214,10 @@ o propiedades externas.
 | `SMARTBODY_KEYS_DIR` | `./keys` | Directorio de las claves RSA |
 | `SMARTBODY_INTERNAL_TOKEN` | *(vacio)* | Token que comparten los servicios entre si |
 | `SMARTBODY_URL_AUTH`, `SMARTBODY_URL_PLANES`, `SMARTBODY_URL_PROGRESO` | `http://localhost:8081`, `:8082`, `:8083` | Donde viven los demas servicios |
+| `SMARTBODY_AGENTES_ENABLED` | `true` | Agentes adaptativos (progreso y planes). Con `false`, la app se comporta como antes de los agentes |
+| `SMARTBODY_AGENTES_CRON` | `0 0 6 * * MON` | Horario de la revision semanal del agente de progreso |
+| `SMARTBODY_AGENTES_EPSILON` | `0.1` | Probabilidad de que el agente de planes explore una accion al azar |
+| `SMARTBODY_AGENTES_SEMILLA` | *(vacio)* | Semilla del azar; solo para reproducir pruebas |
 | `SMARTBODY_ADMIN_EMAIL` | *(vacio)* | Correo de la cuenta de administrador que se crea al arrancar |
 | `SMARTBODY_ADMIN_PASSWORD` | *(vacio)* | Contrasena del administrador (minimo 10 caracteres; solo al crearlo) |
 | `SMARTBODY_ADMIN_NOMBRE` | `Administrador` | Nombre visible del administrador |
@@ -328,7 +332,9 @@ cd services
 Incluye JWT (token valido, manipulado, expirado, firmado con otra clave), registro y login (BCrypt,
 correo duplicado, credenciales incorrectas), perfil, aislamiento de datos entre usuarios, los motores
 de reglas, la validacion de la foto de perfil, el chatbot y las predicciones (carga del modelo,
-validaciones, seguimiento y aislamiento entre usuarios).
+validaciones, seguimiento y aislamiento entre usuarios). Incluye tambien los agentes adaptativos: reglas de
+ajuste y de seguridad, politica epsilon-greedy con semilla, ciclo de aceptar y rechazar, idempotencia de los
+mensajes, sesiones de adherencia y reintentos de envio.
 
 Android:
 
@@ -338,7 +344,14 @@ cd android
 ```
 
 Incluye validaciones de formularios, formato de rutinas y medidas, saludo del chat, recordatorio de renovacion
-y construccion de la peticion de prediccion.
+y construccion de la peticion de prediccion, y los textos y calculos de los agentes (adherencia, dia de hoy).
+
+Agentes adaptativos de extremo a extremo (script en Node, ver [`docs/AGENTES_ADAPTATIVOS.md`](docs/AGENTES_ADAPTATIVOS.md)):
+
+```bash
+SMARTBODY_AGENTES_DIAS_MINIMOS=0 SMARTBODY_AGENTES_EPSILON=0 SMARTBODY_AGENTES_SEMILLA=42 \
+  node tests/e2e/flujo-agentes.mjs
+```
 
 End-to-end de la API (coleccion Postman ejecutada con Newman contra el gateway):
 
@@ -383,6 +396,7 @@ Grafana monitorean los cuatro servicios con un panel provisionado ([`devops/prom
 - [`docs/DESPLIEGUE_Y_OPERACION.md`](docs/DESPLIEGUE_Y_OPERACION.md) — Docker, Kubernetes, Nginx, Prometheus y Grafana
 - [`docs/GESTION_DE_LANZAMIENTO.md`](docs/GESTION_DE_LANZAMIENTO.md) — pipeline de lanzamiento, repositorio de artefactos y release
 - [`mineria/README.md`](mineria/README.md) — modelo Weka de tiempo al peso objetivo: datos, metodo y resultados
+- [`docs/AGENTES_ADAPTATIVOS.md`](docs/AGENTES_ADAPTATIVOS.md) — agentes de progreso y de planes: que perciben, deciden y aprenden, reglas de seguridad y como probarlos
 - [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — capas, patron MVP, navegacion y extension a IA
 - [`docs/API_ENDPOINTS.md`](docs/API_ENDPOINTS.md) — endpoints, formatos, reglas de generacion y codigos de estado
 - [`docs/BASE_DE_DATOS.md`](docs/BASE_DE_DATOS.md) — modelo de datos y diagrama

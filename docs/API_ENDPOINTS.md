@@ -393,6 +393,24 @@ Respuesta `200`:
 
 ---
 
+## Agentes adaptativos
+
+Los ajustes los propone el agente de planes y los decide el usuario. Ver [`AGENTES_ADAPTATIVOS.md`](AGENTES_ADAPTATIVOS.md).
+
+| Metodo | Endpoint | Servicio | Descripcion |
+|--------|----------|----------|-------------|
+| GET | `/api/ajustes/pendientes` | planes | Ajustes propuestos que el usuario debe decidir (caducan a los 7 dias) |
+| POST | `/api/ajustes/{id}/aceptar` | planes | Aplica el ajuste: crea una nueva version de la rutina o del plan. `404` si el ajuste es de otro usuario |
+| POST | `/api/ajustes/{id}/rechazar` | planes | Rechaza el ajuste; el agente registra recompensa 0 para esa accion |
+| POST | `/api/routines/sesiones` | planes | Marca una sesion de la rutina de hoy como completada: `{ "rutinaId": 1, "diaRutina": 1 }`. `409` si ya estaba marcada hoy |
+| GET | `/api/routines/sesiones` | planes | Sesiones completadas de los ultimos 30 dias |
+| GET | `/api/predicciones/{id}/seguimiento` | progreso | Ademas de la estimacion de Weka: `semanasAjustadas`, `fechaAjustada`, `factorAplicado`, `estadoAgente` y `mensajeAgente` |
+
+Las rutas `/internal/agentes/**` solo las usan los servicios entre si, con `X-Internal-Token`. El gateway las
+bloquea desde fuera (404).
+
+---
+
 ## Administracion (solo `ROLE_ADMIN`)
 
 Un usuario autenticado sin rol de administrador recibe `403`. Sin token, `401`.
