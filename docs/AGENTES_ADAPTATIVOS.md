@@ -170,6 +170,8 @@ Script `database/04_agentes.sql` (idempotente; se puede ejecutar varias veces):
 | `SMARTBODY_AGENTES_DIAS_MINIMOS` | progreso | `7` | Días mínimos desde la estimación. Solo para pruebas. |
 | `SMARTBODY_AGENTES_EPSILON` | planes | `0.1` | Probabilidad de explorar una acción al azar. |
 | `SMARTBODY_AGENTES_SEMILLA` | planes | vacía | Semilla del azar. Vacía en producción. |
+| `SMARTBODY_AGENTES_CRON_RECOMPENSAS` | progreso | `0 0 * * * *` | Cada cuánto se revisan las recompensas de 14 días. |
+| `SMARTBODY_AGENTES_CRON_MANTENIMIENTO` | planes | `0 0 * * * *` | Cada cuánto se caducan propuestas y se revierten las semanas de descarga. |
 | `SMARTBODY_URL_PROGRESO` | planes | `http://localhost:8083` | Dónde está progreso. |
 
 **Métricas** (Prometheus, en `/actuator/prometheus`): `smartbody_agente_decisiones_total{agente,estado,accion}`,
@@ -224,10 +226,29 @@ Estas decisiones se tomaron al implementar la especificación. Cada una está ma
 
 - **Pocos datos al inicio.** Con pocas recompensas por usuario, la elección se apoya en el promedio global del objetivo.
 - **Adherencia declarada como respaldo.** Hasta que el usuario marca sus sesiones, la adherencia es la que declaró.
-- **Objetivos con estimación.** La estimación de Weka solo acepta `PERDER_PESO` y `GANAR_MASA`; el agente solo actúa
-  sobre esos objetivos. Mantener peso y mejorar condición están implementados en las reglas pero no tienen estimación
-  de entrada todavía.
+- **Mantener peso no necesita Weka.** Sin estimación, el agente toma la primera medida del usuario como referencia y
+  evalúa la desviación. Sí necesita que el usuario tenga el objetivo `MANTENER_PESO` en su perfil.
+- **Perder y ganar peso sí dependen de Weka.** La estimación de Weka predice semanas hasta un peso objetivo; por eso
+  solo acepta `PERDER_PESO` y `GANAR_MASA`. Reentrenar el modelo no lo cambia: no hay datos de tiempo para otros
+  objetivos, y el modelo debe seguir siendo el mismo para comparar resultados.
+- **Mejorar condición y resistencia no tienen agente.** Sus objetivos no tienen una magnitud numérica equivalente al
+  peso (no hay "peso de referencia"). Para que el agente actúe sobre ellos haría falta una métrica medida por el usuario
+  (por ejemplo, una prueba de cardio o la frecuencia cardíaca en reposo). Es un trabajo nuevo, no un ajuste.
 - **El factor se aprende con un usuario.** No se comparte entre usuarios.
 - **No es consejo médico.** Las reglas de seguridad reducen el riesgo, pero no sustituyen la valoración de un profesional.
-- **Recompensas diferidas.** La recompensa de un ajuste se calcula a los 14 días con un proceso horario; hasta entonces
-  el agente no aprende de ese ajuste.
+- **Recompensas diferidas.** La recompensa de un ajuste se calcula 14 días después, en una revisión periódica. El horario
+  es configurable (`SMARTBODY_AGENTES_CRON_RECOMPENSAS`) y en pruebas se acorta para comprobarla sin esperar.
+
+## 8. Verificación en vivo de los enlaces
+
+Probado contra el stack real (los cuatro servicios, la base y el gateway):
+
+| Enlace | Resultado |
+|---|---|
+| progreso → planes: informe (ESTANCADO, perder y mantener) | Planes propone un ajuste PROPUESTO |
+| planes → progreso: aviso de ajuste aceptado | Progreso guarda la memoria del ajuste y la referencia |
+| progreso → planes: recompensa a los 14 días | Planes registra la recompensa del ajuste (0 en el caso probado, correcto) |
+| planes: rechazar | Registra recompensa 0 para esa acción |
+| planes: propuesta sin respuesta a los 7 días | Pasa a EXPIRADO |
+| progreso → planes: adherencia | Devuelve sesiones completadas y planificadas |
+| mensajes repetidos | Se ignoran (idempotencia) |
