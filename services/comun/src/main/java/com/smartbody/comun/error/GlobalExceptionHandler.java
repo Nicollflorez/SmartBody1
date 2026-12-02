@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 
@@ -47,6 +48,14 @@ public class GlobalExceptionHandler {
         log.debug("Cuerpo de petición inválido: {}", e.getMessage());
         return ResponseEntity.badRequest()
                 .body(ErrorResponse.de(HttpStatus.BAD_REQUEST.value(), "Los datos enviados no son válidos."));
+    }
+
+    /** Un identificador de ruta que no es un numero (por ejemplo /api/ajustes/undefined/aceptar) es un error del cliente. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> manejarIdentificadorInvalido(MethodArgumentTypeMismatchException e) {
+        log.debug("Parametro de ruta invalido: {}", e.getName());
+        return ResponseEntity.badRequest()
+                .body(ErrorResponse.de(HttpStatus.BAD_REQUEST.value(), "El identificador indicado no es válido."));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
