@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Solo para compilaciones de DEPURACION (debug): permite HTTP en claro hacia el gateway de desarrollo
+    en la red local (celular y PC en el mismo Wi-Fi), sin tocar la configuracion de produccion.
+    La compilacion de lanzamiento usa src/main/res/xml/network_security_config.xml, que no permite HTTP
+    en claro hacia ninguna direccion excepto las de desarrollo listadas alli.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
