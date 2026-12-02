@@ -1,5 +1,6 @@
 package com.smartbody.progreso.service;
 
+import com.smartbody.progreso.agente.EventoMedidaRegistrada;
 import com.smartbody.progreso.cliente.ClienteUsuarioYPlanes;
 import com.smartbody.progreso.dto.MedidaRequest;
 import com.smartbody.progreso.dto.MedidaResponse;
@@ -10,6 +11,7 @@ import com.smartbody.progreso.repository.MedidaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
 
@@ -26,12 +28,14 @@ class ProgresoServiceTest {
     private MedidaRepository medidaRepository;
     private ClienteUsuarioYPlanes cliente;
     private ProgresoService progresoService;
+    private ApplicationEventPublisher eventos;
 
     @BeforeEach
     void preparar() {
         medidaRepository = mock(MedidaRepository.class);
         cliente = mock(ClienteUsuarioYPlanes.class);
-        progresoService = new ProgresoService(medidaRepository, cliente);
+        eventos = mock(ApplicationEventPublisher.class);
+        progresoService = new ProgresoService(medidaRepository, cliente, eventos);
         when(medidaRepository.save(any(Medida.class))).thenAnswer(llamada -> llamada.getArgument(0));
     }
 
@@ -48,6 +52,7 @@ class ProgresoServiceTest {
         verify(medidaRepository).save(guardada.capture());
         assertThat(guardada.getValue().getUsuarioId()).isEqualTo(4L);
         verify(cliente).actualizarPeso(4L, 74.8);
+        verify(eventos).publishEvent(new EventoMedidaRegistrada(4L));
     }
 
     @Test

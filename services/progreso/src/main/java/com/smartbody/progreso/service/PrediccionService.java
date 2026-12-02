@@ -1,6 +1,7 @@
 package com.smartbody.progreso.service;
 
 import com.smartbody.comun.error.ApiException;
+import com.smartbody.progreso.agente.AgenteProgresoServicio;
 import com.smartbody.progreso.dto.PrediccionRequest;
 import com.smartbody.progreso.dto.PrediccionResponse;
 import com.smartbody.progreso.dto.PrediccionResumenResponse;
@@ -33,11 +34,14 @@ public class PrediccionService {
     private final ModeloPrediccion modelo;
     private final PrediccionRepository predicciones;
     private final MedidaRepository medidas;
+    private final AgenteProgresoServicio agente;
 
-    public PrediccionService(ModeloPrediccion modelo, PrediccionRepository predicciones, MedidaRepository medidas) {
+    public PrediccionService(ModeloPrediccion modelo, PrediccionRepository predicciones, MedidaRepository medidas,
+                             AgenteProgresoServicio agente) {
         this.modelo = modelo;
         this.predicciones = predicciones;
         this.medidas = medidas;
+        this.agente = agente;
     }
 
     @Transactional
@@ -72,6 +76,7 @@ public class PrediccionService {
         p.setVersionModelo(ModeloPrediccion.VERSION);
         p.setFechaPrediccion(LocalDateTime.now());
         p.setEstadoSeguimiento(EstadoSeguimiento.PENDIENTE);
+        p.setAdherenciaDeclaradaPct(peticion.adherenciaEjercicio());
         return PrediccionResponse.desde(predicciones.save(p));
     }
 
@@ -91,8 +96,10 @@ public class PrediccionService {
         List<Medida> desde = medidas.findByUsuarioIdOrderByRegistradoEnAsc(usuarioId).stream()
                 .filter(m -> !m.getRegistradoEn().isBefore(p.getFechaPrediccion()))
                 .toList();
+        String estadoAgente = agente.estadoPercibido(usuarioId).orElse(null);
+        String mensajeAgente = agente.recordatorioVigente(usuarioId).orElse(null);
         if (desde.isEmpty()) {
-            return SeguimientoPrediccionResponse.sinMedidas(p);
+            return SeguimientoPrediccionResponse.sinMedidas(p, estadoAgente, mensajeAgente);
         }
 
         boolean perder = "PERDER_PESO".equals(p.getObjetivo());
@@ -137,7 +144,8 @@ public class PrediccionService {
 
         return new SeguimientoPrediccionResponse(p.getId(), p.getObjetivo(), inicial, objetivo, p.getSemanasEstimadas(),
                 pesoActual, redondear1(semanasTranscurridas), avancePct, ritmo, estado, semanasHastaObjetivo,
-                diferencia, restantes, ultima.getRegistradoEn(), puntos, PrediccionResponse.AVISO);
+                diferencia, restantes, ultima.getRegistradoEn(), puntos, PrediccionResponse.AVISO,
+                p.getSemanasAjustadas(), p.getFechaAjustada(), p.getFactorAplicado(), estadoAgente, mensajeAgente);
     }
 
     static double semanas(LocalDateTime desde, LocalDateTime hasta) {

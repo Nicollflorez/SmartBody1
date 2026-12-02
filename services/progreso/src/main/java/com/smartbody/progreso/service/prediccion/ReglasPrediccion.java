@@ -1,6 +1,7 @@
 package com.smartbody.progreso.service.prediccion;
 
 import com.smartbody.comun.error.ApiException;
+import com.smartbody.comun.nutricion.ReglasSeguridadNutricion;
 import com.smartbody.progreso.dto.PrediccionRequest;
 
 import java.util.HashMap;
@@ -19,10 +20,10 @@ public final class ReglasPrediccion {
     public record Derivados(double diferencia, double imc, int consumoKcal, int balanceKcal) {
     }
 
-    static final double IMC_MINIMO_OBJETIVO = 18.5;
+    static final double IMC_MINIMO_OBJETIVO = ReglasSeguridadNutricion.IMC_MINIMO_OBJETIVO;
     static final double IMC_MINIMO_ENTRENAMIENTO = 17.0;
     static final double IMC_MAXIMO_ENTRENAMIENTO = 55.0;
-    static final double BALANCE_MAXIMO_KCAL = 600.0;
+    static final double BALANCE_MAXIMO_KCAL = ReglasSeguridadNutricion.BALANCE_MAXIMO_KCAL;
     static final double DIFERENCIA_MAXIMA_PERDER_KG = 50.0;
     static final double DIFERENCIA_MAXIMA_GANAR_KG = 20.0;
 
@@ -62,7 +63,7 @@ public final class ReglasPrediccion {
         int consumo = (int) Math.round(gastoEnergeticoDiario(r, masculino));
         int balance;
         if (perder) {
-            int minimoSeguro = masculino ? 1500 : 1200;
+            int minimoSeguro = ReglasSeguridadNutricion.caloriasMinimas(masculino);
             if (r.caloriasObjetivo() < minimoSeguro) {
                 throw ApiException.solicitudInvalida("Las calorías objetivo no pueden ser menores a "
                         + minimoSeguro + " kcal al día.");

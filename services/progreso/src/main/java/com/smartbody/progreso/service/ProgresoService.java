@@ -1,5 +1,6 @@
 package com.smartbody.progreso.service;
 
+import com.smartbody.progreso.agente.EventoMedidaRegistrada;
 import com.smartbody.progreso.cliente.ClienteUsuarioYPlanes;
 import com.smartbody.progreso.dto.MedidaRequest;
 import com.smartbody.progreso.dto.MedidaResponse;
@@ -7,6 +8,7 @@ import com.smartbody.progreso.dto.PerfilResponse;
 import com.smartbody.progreso.dto.ProgresoResponse;
 import com.smartbody.progreso.entity.Medida;
 import com.smartbody.progreso.repository.MedidaRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +20,13 @@ public class ProgresoService {
 
     private final MedidaRepository medidaRepository;
     private final ClienteUsuarioYPlanes cliente;
+    private final ApplicationEventPublisher eventos;
 
-    public ProgresoService(MedidaRepository medidaRepository, ClienteUsuarioYPlanes cliente) {
+    public ProgresoService(MedidaRepository medidaRepository, ClienteUsuarioYPlanes cliente,
+                           ApplicationEventPublisher eventos) {
         this.medidaRepository = medidaRepository;
         this.cliente = cliente;
+        this.eventos = eventos;
     }
 
     @Transactional(readOnly = true)
@@ -51,6 +56,8 @@ public class ProgresoService {
         medida.setBrazoCm(peticion.brazoCm());
         MedidaResponse guardada = MedidaResponse.desde(medidaRepository.save(medida));
         cliente.actualizarPeso(usuarioId, peticion.pesoKg());
+        // El agente de progreso corre tras confirmar la transaccion y no retrasa ni rompe esta respuesta.
+        eventos.publishEvent(new EventoMedidaRegistrada(usuarioId));
         return guardada;
     }
 

@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /** Estimacion de semanas hasta el peso objetivo, con su seguimiento posterior (mineria de datos). */
@@ -155,5 +156,51 @@ public class Prediccion {
 
     public void setEstadoSeguimiento(EstadoSeguimiento estadoSeguimiento) {
         this.estadoSeguimiento = estadoSeguimiento;
+    }
+
+    /** Adherencia de ejercicio que el usuario declaro al pedir la estimacion (respaldo del agente). */
+    @Column(name = "adherencia_declarada_pct")
+    private Double adherenciaDeclaradaPct;
+
+    /** Estimacion corregida por el factor personal del agente (la de Weka no se modifica). */
+    @Column(name = "semanas_ajustadas")
+    private Double semanasAjustadas;
+
+    @Column(name = "fecha_ajustada")
+    private LocalDate fechaAjustada;
+
+    @Column(name = "factor_aplicado")
+    private Double factorAplicado;
+
+    public Double getAdherenciaDeclaradaPct() {
+        return adherenciaDeclaradaPct;
+    }
+
+    public void setAdherenciaDeclaradaPct(Double adherenciaDeclaradaPct) {
+        this.adherenciaDeclaradaPct = adherenciaDeclaradaPct;
+    }
+
+    public Double getSemanasAjustadas() {
+        return semanasAjustadas;
+    }
+
+    public void setSemanasAjustadas(Double semanasAjustadas) {
+        this.semanasAjustadas = semanasAjustadas;
+    }
+
+    public LocalDate getFechaAjustada() {
+        return fechaAjustada;
+    }
+
+    public void setFechaAjustada(LocalDate fechaAjustada) {
+        this.fechaAjustada = fechaAjustada;
+    }
+
+    public Double getFactorAplicado() {
+        return factorAplicado;
+    }
+
+    public void setFactorAplicado(Double factorAplicado) {
+        this.factorAplicado = factorAplicado;
     }
 }

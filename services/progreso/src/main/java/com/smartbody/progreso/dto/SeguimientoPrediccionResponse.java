@@ -3,6 +3,7 @@ package com.smartbody.progreso.dto;
 import com.smartbody.progreso.entity.EstadoSeguimiento;
 import com.smartbody.progreso.entity.Prediccion;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -25,15 +26,21 @@ public record SeguimientoPrediccionResponse(Long id,
                                             Double semanasRestantesEstimadas,
                                             LocalDateTime ultimaActualizacion,
                                             List<PuntoPeso> puntos,
-                                            String aviso) {
+                                            String aviso,
+                                            Double semanasAjustadas,
+                                            LocalDate fechaAjustada,
+                                            Double factorAplicado,
+                                            String estadoAgente,
+                                            String mensajeAgente) {
 
     /** Punto de la gráfica de evolución del peso. */
     public record PuntoPeso(LocalDateTime fecha, Double pesoKg) {
     }
 
-    public static SeguimientoPrediccionResponse sinMedidas(Prediccion p) {
+    public static SeguimientoPrediccionResponse sinMedidas(Prediccion p, String estadoAgente, String mensajeAgente) {
         return new SeguimientoPrediccionResponse(p.getId(), p.getObjetivo(), p.getPesoInicialKg(), p.getPesoObjetivoKg(),
                 p.getSemanasEstimadas(), null, null, null, null, EstadoSeguimiento.PENDIENTE, null, null, null,
-                null, List.of(), PrediccionResponse.AVISO);
+                null, List.of(), PrediccionResponse.AVISO, p.getSemanasAjustadas(), p.getFechaAjustada(),
+                p.getFactorAplicado(), estadoAgente, mensajeAgente);
     }
 }

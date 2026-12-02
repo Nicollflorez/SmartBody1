@@ -1,6 +1,7 @@
 package com.smartbody.progreso.service;
 
 import com.smartbody.comun.error.ApiException;
+import com.smartbody.progreso.agente.AgenteProgresoServicio;
 import com.smartbody.progreso.dto.PrediccionRequest;
 import com.smartbody.progreso.dto.PrediccionResponse;
 import com.smartbody.progreso.dto.SeguimientoPrediccionResponse;
@@ -36,13 +37,15 @@ class PrediccionServiceTest {
     private PrediccionRepository predicciones;
     private MedidaRepository medidas;
     private PrediccionService servicio;
+    private AgenteProgresoServicio agente;
 
     @BeforeEach
     void preparar() {
         modelo = mock(ModeloPrediccion.class);
         predicciones = mock(PrediccionRepository.class);
         medidas = mock(MedidaRepository.class);
-        servicio = new PrediccionService(modelo, predicciones, medidas);
+        agente = mock(AgenteProgresoServicio.class);
+        servicio = new PrediccionService(modelo, predicciones, medidas, agente);
         when(predicciones.save(any(Prediccion.class))).thenAnswer(llamada -> llamada.getArgument(0));
     }
 
