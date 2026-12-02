@@ -34,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,7 +113,10 @@ fun RutinaScreen(
                 diaSeleccionado = estado.diaSeleccionado,
                 relleno = relleno,
                 alSeleccionarDia = presenter::seleccionarDia,
-                alVerEjercicio = { itemId -> alVerEjercicio(rutina.id, itemId) }
+                alVerEjercicio = { itemId -> alVerEjercicio(rutina.id, itemId) },
+                sesionHoyCompletada = estado.sesionHoyCompletada,
+                marcandoSesion = estado.marcandoSesion,
+                alMarcarSesion = presenter::marcarSesionHoy
             )
         }
     }
@@ -124,7 +128,10 @@ private fun ContenidoRutina(
     diaSeleccionado: Int,
     relleno: PaddingValues,
     alSeleccionarDia: (Int) -> Unit,
-    alVerEjercicio: (Long) -> Unit
+    alVerEjercicio: (Long) -> Unit,
+    sesionHoyCompletada: Boolean,
+    marcandoSesion: Boolean,
+    alMarcarSesion: () -> Unit
 ) {
     val dia = rutina.dias.firstOrNull { it.numero == diaSeleccionado } ?: rutina.dias.firstOrNull()
 
@@ -135,6 +142,19 @@ private fun ContenidoRutina(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            // Adherencia medida: marca la sesion del dia de hoy. Una sesion no se puede marcar dos veces el mismo dia.
+            Button(
+                onClick = alMarcarSesion,
+                enabled = !sesionHoyCompletada && !marcandoSesion,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (sesionHoyCompletada) "Sesión de hoy completada" else "Marcar sesión como completada",
+                )
+            }
+        }
+
         item {
             TarjetaSeccion {
                 Text(rutina.nombre, style = MaterialTheme.typography.titleMedium)

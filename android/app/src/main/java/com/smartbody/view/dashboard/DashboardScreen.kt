@@ -22,7 +22,9 @@ import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -35,8 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smartbody.model.dto.AjusteDto
 import com.smartbody.model.dto.ResumenDto
 import com.smartbody.navigation.Rutas
+import com.smartbody.presenter.agentes.TextosAgente
 import com.smartbody.presenter.dashboard.DashboardPresenter
 import com.smartbody.view.components.AccesoRapido
 import com.smartbody.view.components.AvatarUsuario
@@ -106,8 +110,38 @@ fun DashboardScreen(
                 alGenerarPlan = alGenerarPlan,
                 alIrAPestana = alIrAPestana,
                 alAbrirAdministracion = alAbrirAdministracion,
-                alAbrirPrediccion = alAbrirPrediccion
+                alAbrirPrediccion = alAbrirPrediccion,
+                ajuste = estado.ajustePendiente,
+                resolviendoAjuste = estado.resolviendoAjuste,
+                alAceptarAjuste = presenter::aceptarAjuste,
+                alRechazarAjuste = presenter::rechazarAjuste
             )
+        }
+    }
+}
+
+/** Ajuste que propone el agente de planes: el usuario decide si lo aplica. Las recomendaciones son orientativas. */
+@Composable
+private fun TarjetaAjuste(
+    ajuste: AjusteDto,
+    resolviendo: Boolean,
+    alAceptar: () -> Unit,
+    alRechazar: () -> Unit
+) {
+    TarjetaSeccion(titulo = "Tienes un ajuste sugerido") {
+        Text(TextosAgente.tituloAjuste(ajuste.accion), style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+        Text(ajuste.razon, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Es una recomendación orientativa y no sustituye a un profesional de la salud.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = alAceptar, enabled = !resolviendo) { Text("Aceptar") }
+            OutlinedButton(onClick = alRechazar, enabled = !resolviendo) { Text("Rechazar") }
         }
     }
 }
@@ -121,7 +155,11 @@ private fun ContenidoInicio(
     alGenerarPlan: () -> Unit,
     alIrAPestana: (String) -> Unit,
     alAbrirAdministracion: (PestanaAdmin) -> Unit,
-    alAbrirPrediccion: () -> Unit
+    alAbrirPrediccion: () -> Unit,
+    ajuste: AjusteDto?,
+    resolviendoAjuste: Boolean,
+    alAceptarAjuste: () -> Unit,
+    alRechazarAjuste: () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -130,6 +168,9 @@ private fun ContenidoInicio(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (ajuste != null) {
+            TarjetaAjuste(ajuste, resolviendoAjuste, alAceptarAjuste, alRechazarAjuste)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (foto != null) AvatarUsuario(foto, resumen.nombre, 56.dp) else LogoSmartbody(tamano = 56)
             Spacer(Modifier.width(12.dp))

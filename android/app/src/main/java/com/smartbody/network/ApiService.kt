@@ -18,6 +18,9 @@ import com.smartbody.model.dto.ObjetivoDto
 import com.smartbody.model.dto.PerfilDto
 import com.smartbody.model.dto.PerfilRequest
 import com.smartbody.model.dto.PlanNutricionalDto
+import com.smartbody.model.dto.AjusteDto
+import com.smartbody.model.dto.SesionDto
+import com.smartbody.model.dto.SesionRequest
 import com.smartbody.model.dto.PrediccionDto
 import com.smartbody.model.dto.PrediccionRequest
 import com.smartbody.model.dto.PrediccionResumenDto
@@ -166,4 +169,21 @@ interface ApiService {
 
     @GET("api/predicciones/{id}/seguimiento")
     suspend fun seguimientoPrediccion(@Path("id") id: Long): Response<SeguimientoPrediccionDto>
+
+    // --- Agentes adaptativos: ajustes del plan y sesiones completadas ---
+
+    @GET("api/ajustes/pendientes")
+    suspend fun ajustesPendientes(): Response<List<AjusteDto>>
+
+    @POST("api/ajustes/{id}/aceptar")
+    suspend fun aceptarAjuste(@Path("id") id: Long): Response<AjusteDto>
+
+    @POST("api/ajustes/{id}/rechazar")
+    suspend fun rechazarAjuste(@Path("id") id: Long): Response<AjusteDto>
+
+    @POST("api/routines/sesiones")
+    suspend fun marcarSesion(@Body peticion: SesionRequest): Response<SesionDto>
+
+    @GET("api/routines/sesiones")
+    suspend fun historialSesiones(): Response<List<SesionDto>>
 }

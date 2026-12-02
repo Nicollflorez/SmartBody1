@@ -155,7 +155,9 @@ fun NavegacionSmartbody() {
             }
 
             composable(Rutas.INICIO) {
-                val presenter = recordarPresenter { DashboardPresenter(it.perfilRepository, it.notificadorRutina) }
+                val presenter = recordarPresenter {
+                    DashboardPresenter(it.perfilRepository, it.notificadorRutina, it.agentesRepository)
+                }
                 DashboardScreen(
                     presenter = presenter,
                     barraInferior = { barra(Rutas.INICIO) },
@@ -169,13 +171,14 @@ fun NavegacionSmartbody() {
 
             composable(Rutas.PREDICCION) {
                 val presenter = recordarPresenter {
-                    PrediccionPresenter(it.prediccionRepository, it.perfilRepository, it.nutricionRepository, it.rutinaRepository)
+                    PrediccionPresenter(it.prediccionRepository, it.perfilRepository, it.nutricionRepository,
+                        it.rutinaRepository, it.agentesRepository)
                 }
                 PrediccionScreen(presenter = presenter, alVolver = { navController.popBackStack() })
             }
 
             composable(Rutas.RUTINA) {
-                val presenter = recordarPresenter { RutinaPresenter(it.rutinaRepository) }
+                val presenter = recordarPresenter { RutinaPresenter(it.rutinaRepository, it.agentesRepository) }
                 RutinaScreen(
                     presenter = presenter,
                     barraInferior = { barra(Rutas.RUTINA) },

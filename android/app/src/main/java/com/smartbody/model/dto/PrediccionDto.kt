@@ -69,5 +69,12 @@ data class SeguimientoPrediccionDto(
     val semanasRestantesEstimadas: Double?,
     val ultimaActualizacion: String?,
     val puntos: List<PuntoPesoDto> = emptyList(),
-    val aviso: String
+    val aviso: String,
+    /** Estimacion corregida por el factor personal del agente; null si aun no hay ajuste. */
+    val semanasAjustadas: Double? = null,
+    val fechaAjustada: String? = null,
+    val factorAplicado: Double? = null,
+    /** Estado que ve el agente de progreso (ESTANCADO, EN_RITMO...), o null sin datos suficientes. */
+    val estadoAgente: String? = null,
+    val mensajeAgente: String? = null
 )

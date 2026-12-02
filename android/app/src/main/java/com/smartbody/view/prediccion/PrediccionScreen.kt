@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartbody.model.dto.PrediccionDto
 import com.smartbody.model.dto.SeguimientoPrediccionDto
+import com.smartbody.presenter.agentes.TextosAgente
 import com.smartbody.presenter.prediccion.ConstructorPeticionPrediccion
 import com.smartbody.presenter.prediccion.DatosBase
 import com.smartbody.presenter.prediccion.PrediccionPresenter
@@ -114,7 +115,7 @@ private fun ContenidoPrediccion(
             Text("Cargando tu progreso real…", style = MaterialTheme.typography.bodyMedium)
         }
         estado.seguimiento?.let { seguimiento ->
-            SeguimientoReal(seguimiento)
+            SeguimientoReal(seguimiento, estado.adherenciaPct)
             BotonSecundario(
                 texto = "Actualizar progreso real",
                 onClick = presenter::actualizarSeguimiento
@@ -261,7 +262,7 @@ private fun ResultadoEstimacion(prediccion: PrediccionDto) {
 }
 
 @Composable
-private fun SeguimientoReal(seguimiento: SeguimientoPrediccionDto) {
+private fun SeguimientoReal(seguimiento: SeguimientoPrediccionDto, adherenciaPct: Int?) {
     TarjetaSeccion(titulo = "Tu progreso real") {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             DatoResumen(
@@ -298,6 +299,27 @@ private fun SeguimientoReal(seguimiento: SeguimientoPrediccionDto) {
                 "Ritmo real: ${Formatos.decimal(it, 2)} kg por semana",
                 style = MaterialTheme.typography.bodyMedium
             )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Estado de tu progreso: ${TextosAgente.estadoAmigable(seguimiento.estadoAgente)}",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        seguimiento.semanasAjustadas?.let { semanas ->
+            val fecha = seguimiento.fechaAjustada?.let { " (hasta el ${Formatos.fecha(it)})" }.orEmpty()
+            Text(
+                "Estimación ajustada a tu ritmo: ${Formatos.decimal(semanas)} semanas$fecha",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        adherenciaPct?.let {
+            Text(
+                "Adherencia medida (últimas dos semanas): $it %",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        seguimiento.mensajeAgente?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.height(12.dp))
         GraficoPeso(pesos = seguimiento.puntos.map { it.pesoKg })

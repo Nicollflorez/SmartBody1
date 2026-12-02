@@ -2,6 +2,7 @@ package com.smartbody
 
 import android.content.Context
 import com.smartbody.model.repository.AdminRepository
+import com.smartbody.model.repository.AgentesRepository
 import com.smartbody.model.repository.AuthRepository
 import com.smartbody.model.repository.ChatRepository
 import com.smartbody.model.repository.NutricionRepository
@@ -49,4 +50,6 @@ class Contenedor(contexto: Context) {
     val progresoRepository: ProgresoRepository by lazy { ProgresoRepository(api) }
 
     val prediccionRepository: PrediccionRepository by lazy { PrediccionRepository(api) }
+
+    val agentesRepository: AgentesRepository by lazy { AgentesRepository(api) }
 }

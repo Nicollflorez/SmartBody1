@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartbody.model.dto.PrediccionDto
 import com.smartbody.model.dto.SeguimientoPrediccionDto
+import com.smartbody.model.repository.AgentesRepository
 import com.smartbody.model.repository.NutricionRepository
 import com.smartbody.model.repository.PerfilRepository
 import com.smartbody.model.repository.PrediccionRepository
 import com.smartbody.model.repository.Resultado
 import com.smartbody.model.repository.RutinaRepository
+import com.smartbody.presenter.agentes.TextosAgente
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +30,9 @@ data class PrediccionUiState(
     val prediccion: PrediccionDto? = null,
     val seguimiento: SeguimientoPrediccionDto? = null,
     val cargandoSeguimiento: Boolean = false,
-    val mensajeError: String? = null
+    val mensajeError: String? = null,
+    /** Porcentaje de sesiones completadas de las ultimas dos semanas; null si no hay rutina o datos. */
+    val adherenciaPct: Int? = null
 )
 
 /** Estimacion del tiempo hasta el peso objetivo y su seguimiento. Sin logica en las pantallas. */
@@ -35,7 +40,8 @@ class PrediccionPresenter(
     private val prediccionRepository: PrediccionRepository,
     private val perfilRepository: PerfilRepository,
     private val nutricionRepository: NutricionRepository,
-    private val rutinaRepository: RutinaRepository
+    private val rutinaRepository: RutinaRepository,
+    private val agentesRepository: AgentesRepository
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(PrediccionUiState())
@@ -142,7 +148,16 @@ class PrediccionPresenter(
                     it.copy(cargandoSeguimiento = false, mensajeError = r.mensaje)
                 }
             }
+            cargarAdherencia()
         }
+    }
+
+    /** Adherencia medida: sesiones marcadas en las ultimas dos semanas frente a las planificadas por la rutina. */
+    private suspend fun cargarAdherencia() {
+        val historial = (agentesRepository.historialSesiones() as? Resultado.Exito)?.datos ?: return
+        val diasPorSemana = (rutinaRepository.activa() as? Resultado.Exito)?.datos?.diasPorSemana ?: return
+        val completadas = TextosAgente.sesionesEnVentana(historial, LocalDate.now())
+        _estado.update { it.copy(adherenciaPct = TextosAgente.adherenciaPorcentaje(completadas, diasPorSemana)) }
     }
 
     private fun actualizarEntrada(cambio: (EntradaPrediccion) -> EntradaPrediccion) {
