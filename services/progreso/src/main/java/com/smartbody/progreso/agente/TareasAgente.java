@@ -18,7 +18,7 @@ public class TareasAgente {
         servicio.seguimientoSemanal();
     }
 
-    @Scheduled(cron = "0 0 * * * *")
+    @Scheduled(cron = "${smartbody.agentes.cron-recompensas:0 0 * * * *}")
     public void recompensasPendientes() {
         servicio.procesarRecompensasPendientes();
     }

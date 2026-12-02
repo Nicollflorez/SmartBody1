@@ -56,4 +56,30 @@ public class ClienteUsuarioYPlanes {
     public void actualizarPeso(Long usuarioId, Double pesoKg) {
         cliente.interno().put(urlAuth + "/internal/usuarios/" + usuarioId + "/peso", new PesoRequest(pesoKg), Void.class);
     }
+
+    /**
+     * Codigo del objetivo del usuario (PERDER_PESO, MANTENER_PESO...) con el token interno, para que el
+     * agente funcione en segundo plano sin usuario autenticado. Vacio si auth no responde.
+     */
+    public Optional<String> objetivoDeUsuario(Long usuarioId) {
+        try {
+            UsuarioInterno usuario = cliente.interno().get(urlAuth + "/internal/usuarios/" + usuarioId, UsuarioInterno.class);
+            return Optional.ofNullable(usuario)
+                    .map(UsuarioInterno::perfil)
+                    .map(PerfilInterno::objetivo)
+                    .map(ObjetivoInterno::codigo);
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Solo los campos que el agente necesita; el resto de la respuesta de auth se ignora. */
+    record UsuarioInterno(Long id, PerfilInterno perfil) {
+    }
+
+    record PerfilInterno(ObjetivoInterno objetivo) {
+    }
+
+    record ObjetivoInterno(String codigo) {
+    }
 }

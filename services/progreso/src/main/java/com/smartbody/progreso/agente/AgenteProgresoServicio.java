@@ -1,6 +1,7 @@
 package com.smartbody.progreso.agente;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartbody.progreso.cliente.ClienteUsuarioYPlanes;
 import com.smartbody.progreso.entity.AgenteMemoria;
 import com.smartbody.progreso.entity.FactorRespuesta;
 import com.smartbody.progreso.entity.Medida;
@@ -43,12 +44,15 @@ public class AgenteProgresoServicio {
     private final ObjectMapper json;
     private final TransactionTemplate tx;
     private final boolean habilitado;
+    private final ClienteUsuarioYPlanes clienteUsuario;
 
     public AgenteProgresoServicio(AgenteProgreso agente, MedidaRepository medidas, PrediccionRepository predicciones,
                                   AgenteMemoriaRepository memoria, FactorRespuestaRepository factores,
                                   ClienteAgentesPlanes planes, RegistroMensajesAgente registro, AgenteMetricas metricas,
                                   ObjectMapper json, PlatformTransactionManager transacciones,
-                                  @Value("${smartbody.agentes.enabled:true}") boolean habilitado) {
+                                  @Value("${smartbody.agentes.enabled:true}") boolean habilitado,
+                                  ClienteUsuarioYPlanes clienteUsuario) {
+        this.clienteUsuario = clienteUsuario;
         this.agente = agente;
         this.medidas = medidas;
         this.predicciones = predicciones;
@@ -148,33 +152,59 @@ public class AgenteProgresoServicio {
         }
         registro.registrarRecibido(mensaje.mensajeId(), "PLANES", AgenteProgreso.NOMBRE, "AJUSTE_APLICADO", mensaje);
         tx.executeWithoutResult(estado -> {
-            Optional<Prediccion> ultima = predicciones
-                    .findByUsuarioIdOrderByFechaPrediccionDesc(mensaje.usuarioId()).stream().findFirst();
-            if (ultima.isEmpty()) {
-                return;
-            }
-            Prediccion p = ultima.get();
-            double factor = factores.findById(mensaje.usuarioId()).map(FactorRespuesta::getFactor).orElse(1.0);
-            double semanasAjustadas = ReglasAgente.semanasAjustadas(p.getSemanasEstimadas(), factor);
-            p.setSemanasAjustadas(ReglasAgente.redondear1(semanasAjustadas));
-            p.setFechaAjustada(p.getFechaPrediccion().toLocalDate().plusDays(Math.round(semanasAjustadas * 7)));
-            p.setFactorAplicado(ReglasAgente.redondear3(factor));
-            double pesoEnAjuste = medidas.findFirstByUsuarioIdOrderByRegistradoEnDesc(mensaje.usuarioId())
-                    .map(Medida::getPesoKg)
-                    .orElse(p.getPesoInicialKg());
-            double ritmoMeta = ReglasAgente.ritmoEsperado(p.getPesoInicialKg(), p.getPesoObjetivoKg(),
-                    p.getSemanasEstimadas());
             // Un mismo ajuste se registra una sola vez aunque llegue con otro mensajeId.
             boolean yaRegistrado = memoria.findFirstByUsuarioIdAndAgenteAndAccionAndReferencia(mensaje.usuarioId(),
                     AgenteProgreso.NOMBRE, AgenteProgreso.ACCION_AJUSTE, String.valueOf(mensaje.ajusteId())).isPresent();
-            if (!yaRegistrado) {
-                AjusteMemoria datos = new AjusteMemoria(p.getObjetivo(), pesoEnAjuste, p.getPesoInicialKg(), ritmoMeta);
-                memoria.save(new AgenteMemoria(mensaje.usuarioId(), AgenteProgreso.NOMBRE, p.getObjetivo(), null,
-                        AgenteProgreso.ACCION_AJUSTE, String.valueOf(mensaje.ajusteId()), aJson(datos)));
+            if (yaRegistrado) {
+                return;
+            }
+            Optional<Prediccion> ultima = predicciones
+                    .findByUsuarioIdOrderByFechaPrediccionDesc(mensaje.usuarioId()).stream().findFirst();
+            if (ultima.isPresent()) {
+                registrarAjusteConEstimacion(mensaje, ultima.get());
+            } else {
+                registrarAjusteMantenerPeso(mensaje);
             }
         });
         metricas.mensaje("AJUSTE_APLICADO", "RECIBIDO");
         return "RECIBIDO";
+    }
+
+    /** Ajuste de una estimacion de Weka: se corrige la estimacion y se guarda la memoria para la recompensa. */
+    private void registrarAjusteConEstimacion(AjusteAplicadoMensaje mensaje, Prediccion p) {
+        double factor = factores.findById(mensaje.usuarioId()).map(FactorRespuesta::getFactor).orElse(1.0);
+        double semanasAjustadas = ReglasAgente.semanasAjustadas(p.getSemanasEstimadas(), factor);
+        p.setSemanasAjustadas(ReglasAgente.redondear1(semanasAjustadas));
+        p.setFechaAjustada(p.getFechaPrediccion().toLocalDate().plusDays(Math.round(semanasAjustadas * 7)));
+        p.setFactorAplicado(ReglasAgente.redondear3(factor));
+        double pesoEnAjuste = pesoActual(mensaje.usuarioId(), p.getPesoInicialKg());
+        double ritmoMeta = ReglasAgente.ritmoEsperado(p.getPesoInicialKg(), p.getPesoObjetivoKg(), p.getSemanasEstimadas());
+        guardarAjuste(mensaje, p.getObjetivo(),
+                new AjusteMemoria(p.getObjetivo(), pesoEnAjuste, p.getPesoInicialKg(), ritmoMeta));
+    }
+
+    /** Ajuste de mantener peso (sin estimacion): la referencia es la primera medida del usuario. */
+    private void registrarAjusteMantenerPeso(AjusteAplicadoMensaje mensaje) {
+        if (clienteUsuario.objetivoDeUsuario(mensaje.usuarioId()).filter(ReglasAgente::esMantener).isEmpty()) {
+            return;
+        }
+        List<Medida> historial = medidas.findByUsuarioIdOrderByRegistradoEnAsc(mensaje.usuarioId());
+        if (historial.isEmpty()) {
+            return;
+        }
+        double referencia = historial.get(0).getPesoKg();
+        double pesoEnAjuste = pesoActual(mensaje.usuarioId(), referencia);
+        guardarAjuste(mensaje, ReglasAgente.MANTENER_PESO,
+                new AjusteMemoria(ReglasAgente.MANTENER_PESO, pesoEnAjuste, referencia, 0));
+    }
+
+    private double pesoActual(Long usuarioId, double respaldo) {
+        return medidas.findFirstByUsuarioIdOrderByRegistradoEnDesc(usuarioId).map(Medida::getPesoKg).orElse(respaldo);
+    }
+
+    private void guardarAjuste(AjusteAplicadoMensaje mensaje, String objetivo, AjusteMemoria datos) {
+        memoria.save(new AgenteMemoria(mensaje.usuarioId(), AgenteProgreso.NOMBRE, objetivo, null,
+                AgenteProgreso.ACCION_AJUSTE, String.valueOf(mensaje.ajusteId()), aJson(datos)));
     }
 
     /** Ultimo estado percibido y recordatorio vigente (menos de 7 dias), para la pantalla de seguimiento. */

@@ -1,6 +1,7 @@
 package com.smartbody.progreso.agente;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartbody.progreso.cliente.ClienteUsuarioYPlanes;
 import com.smartbody.progreso.entity.AgenteMemoria;
 import com.smartbody.progreso.entity.FactorRespuesta;
 import com.smartbody.progreso.entity.Medida;
@@ -40,6 +41,7 @@ class AgenteProgresoTest {
     private ClienteAgentesPlanes planes;
     private RegistroMensajesAgente registro;
     private AgenteMetricas metricas;
+    private ClienteUsuarioYPlanes clienteUsuario;
     private AgenteProgreso agente;
 
     @BeforeEach
@@ -51,9 +53,42 @@ class AgenteProgresoTest {
         planes = mock(ClienteAgentesPlanes.class);
         registro = mock(RegistroMensajesAgente.class);
         metricas = mock(AgenteMetricas.class);
+        clienteUsuario = mock(ClienteUsuarioYPlanes.class);
         agente = new AgenteProgreso(predicciones, medidas, factores, memoria, planes, registro, metricas,
-                mock(PlatformTransactionManager.class), new ObjectMapper(), 7);
+                mock(PlatformTransactionManager.class), new ObjectMapper(), 7, clienteUsuario);
         when(planes.adherencia(any(), anyInt())).thenReturn(Optional.empty());
+    }
+
+    @Test
+    void mantenerPesoSinEstimacionUsaLaPrimeraMedidaComoReferencia() {
+        // Usuario con objetivo MANTENER_PESO y sin estimacion: referencia 80 kg hace 10 dias; hoy pesa 82 kg.
+        Medida primera = new Medida();
+        ReflectionTestUtils.setField(primera, "registradoEn", LocalDateTime.now().minusDays(10));
+        primera.setUsuarioId(USUARIO);
+        primera.setPesoKg(80.0);
+        Medida ultima = new Medida();
+        ReflectionTestUtils.setField(ultima, "registradoEn", LocalDateTime.now());
+        ultima.setUsuarioId(USUARIO);
+        ultima.setPesoKg(82.0);
+        when(medidas.findByUsuarioIdOrderByRegistradoEnAsc(USUARIO)).thenReturn(List.of(primera, ultima));
+        when(clienteUsuario.objetivoDeUsuario(USUARIO)).thenReturn(Optional.of("MANTENER_PESO"));
+
+        PercepcionProgreso percepcion = agente.percibir(USUARIO);
+        DecisionProgreso decision = agente.decidir(percepcion);
+
+        assertThat(percepcion.objetivo()).isEqualTo("MANTENER_PESO");
+        assertThat(percepcion.pesoInicial()).isEqualTo(80.0);
+        assertThat(decision.estado()).isEqualTo(EstadoAgente.ESTANCADO);
+        assertThat(decision.direccion()).isEqualTo("SUBE");
+        assertThat(decision.informar()).isTrue();
+    }
+
+    @Test
+    void sinEstimacionYSinObjetivoDeMantenerNoDecide() {
+        when(medidas.findByUsuarioIdOrderByRegistradoEnAsc(USUARIO)).thenReturn(List.of(medida(80), medida(81)));
+        when(clienteUsuario.objetivoDeUsuario(USUARIO)).thenReturn(Optional.of("PERDER_PESO"));
+
+        assertThat(agente.percibir(USUARIO)).isNull();
     }
 
     @Test
@@ -85,7 +120,7 @@ class AgenteProgresoTest {
     void sinTiempoTranscurridoNoDecideAunqueLaRegladeDiasSeaCero() {
         // Con 0 dias minimos (solo pruebas), una estimacion creada ahora mismo no tiene tiempo para medir ritmo.
         AgenteProgreso sinEsperaMinima = new AgenteProgreso(predicciones, medidas, factores, memoria, planes, registro,
-                metricas, mock(PlatformTransactionManager.class), new ObjectMapper(), 0);
+                metricas, mock(PlatformTransactionManager.class), new ObjectMapper(), 0, clienteUsuario);
         when(predicciones.findByUsuarioIdOrderByFechaPrediccionDesc(USUARIO))
                 .thenReturn(List.of(prediccion(LocalDateTime.now().plusSeconds(1))));
         when(medidas.findByUsuarioIdOrderByRegistradoEnAsc(USUARIO)).thenReturn(List.of(medida(80), medida(80)));

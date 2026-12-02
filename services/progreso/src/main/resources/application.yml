@@ -51,6 +51,8 @@ smartbody:
     # Con false, los agentes no hacen nada y la app se comporta como antes de los agentes.
     enabled: ${SMARTBODY_AGENTES_ENABLED:true}
     cron-seguimiento: ${SMARTBODY_AGENTES_CRON:0 0 6 * * MON}
+    # Revision de las recompensas a los 14 dias (cada hora por defecto).
+    cron-recompensas: ${SMARTBODY_AGENTES_CRON_RECOMPENSAS:0 0 * * * *}
     # Dias minimos desde la estimacion para empezar a decidir (7 en produccion; menos solo para pruebas).
     dias-minimos-percepcion: ${SMARTBODY_AGENTES_DIAS_MINIMOS:7}
 

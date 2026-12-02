@@ -1,6 +1,7 @@
 package com.smartbody.progreso.agente;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartbody.progreso.cliente.ClienteUsuarioYPlanes;
 import com.smartbody.progreso.entity.AgenteMemoria;
 import com.smartbody.progreso.entity.Prediccion;
 import com.smartbody.progreso.repository.AgenteMemoriaRepository;
@@ -33,7 +34,7 @@ class AgenteProgresoServicioTest {
         return new AgenteProgresoServicio(mock(AgenteProgreso.class), mock(MedidaRepository.class),
                 mock(PrediccionRepository.class), memoria, mock(FactorRespuestaRepository.class),
                 mock(ClienteAgentesPlanes.class), registro, mock(AgenteMetricas.class), new ObjectMapper(),
-                mock(PlatformTransactionManager.class), habilitado);
+                mock(PlatformTransactionManager.class), habilitado, mock(ClienteUsuarioYPlanes.class));
     }
 
     private static AjusteAplicadoMensaje ajuste(String mensajeId) {
@@ -65,7 +66,7 @@ class AgenteProgresoServicioTest {
         when(predicciones.findByUsuarioIdOrderByFechaPrediccionDesc(4L)).thenReturn(List.of(prediccion()));
         return new AgenteProgresoServicio(mock(AgenteProgreso.class), mock(MedidaRepository.class), predicciones,
                 memoria, mock(FactorRespuestaRepository.class), mock(ClienteAgentesPlanes.class), registro,
-                mock(AgenteMetricas.class), new ObjectMapper(), mock(PlatformTransactionManager.class), habilitado);
+                mock(AgenteMetricas.class), new ObjectMapper(), mock(PlatformTransactionManager.class), habilitado, mock(ClienteUsuarioYPlanes.class));
     }
 
     @Test
@@ -86,6 +87,29 @@ class AgenteProgresoServicioTest {
                 eq("AJUSTE_APLICADO"), eq("2"))).thenReturn(Optional.empty());
 
         assertThat(servicioConPrediccion(true).recibirAjustePlan(ajuste("m-4"))).isEqualTo("RECIBIDO");
+        verify(memoria).save(any(AgenteMemoria.class));
+    }
+
+    @Test
+    void unAjusteDeMantenerPesoSinEstimacionGuardaLaPrimeraMedidaComoReferencia() {
+        // Sin prediccion: el ajuste es de mantener peso y la referencia es la primera medida del usuario.
+        MedidaRepository medidas = mock(MedidaRepository.class);
+        ClienteUsuarioYPlanes perfiles = mock(ClienteUsuarioYPlanes.class);
+        com.smartbody.progreso.entity.Medida primera = new com.smartbody.progreso.entity.Medida();
+        primera.setUsuarioId(4L);
+        primera.setPesoKg(80.0);
+        when(medidas.findByUsuarioIdOrderByRegistradoEnAsc(4L)).thenReturn(List.of(primera));
+        when(medidas.findFirstByUsuarioIdOrderByRegistradoEnDesc(4L)).thenReturn(Optional.of(primera));
+        when(perfiles.objetivoDeUsuario(4L)).thenReturn(Optional.of("MANTENER_PESO"));
+        when(registro.yaRecibido("m-5")).thenReturn(false);
+        when(memoria.findFirstByUsuarioIdAndAgenteAndAccionAndReferencia(eq(4L), eq("PROGRESO"),
+                eq("AJUSTE_APLICADO"), eq("2"))).thenReturn(Optional.empty());
+        AgenteProgresoServicio servicio = new AgenteProgresoServicio(mock(AgenteProgreso.class), medidas,
+                mock(PrediccionRepository.class), memoria, mock(FactorRespuestaRepository.class),
+                mock(ClienteAgentesPlanes.class), registro, mock(AgenteMetricas.class), new ObjectMapper(),
+                mock(PlatformTransactionManager.class), true, perfiles);
+
+        assertThat(servicio.recibirAjustePlan(ajuste("m-5"))).isEqualTo("RECIBIDO");
         verify(memoria).save(any(AgenteMemoria.class));
     }
 

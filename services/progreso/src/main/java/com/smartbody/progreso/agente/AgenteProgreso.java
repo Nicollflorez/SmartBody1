@@ -3,6 +3,7 @@ package com.smartbody.progreso.agente;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartbody.comun.agente.AgenteAdaptativo;
+import com.smartbody.progreso.cliente.ClienteUsuarioYPlanes;
 import com.smartbody.progreso.entity.AgenteMemoria;
 import com.smartbody.progreso.entity.FactorRespuesta;
 import com.smartbody.progreso.entity.Medida;
@@ -60,12 +61,14 @@ public class AgenteProgreso implements AgenteAdaptativo<PercepcionProgreso, Deci
     private final ObjectMapper json;
 
     private final int diasMinimosPercepcion;
+    private final ClienteUsuarioYPlanes clienteUsuario;
 
     public AgenteProgreso(PrediccionRepository predicciones, MedidaRepository medidas,
                           FactorRespuestaRepository factores, AgenteMemoriaRepository memoria,
                           ClienteAgentesPlanes planes, RegistroMensajesAgente registro, AgenteMetricas metricas,
                           PlatformTransactionManager transacciones, ObjectMapper json,
-                          @Value("${smartbody.agentes.dias-minimos-percepcion:7}") int diasMinimosPercepcion) {
+                          @Value("${smartbody.agentes.dias-minimos-percepcion:7}") int diasMinimosPercepcion,
+                          ClienteUsuarioYPlanes clienteUsuario) {
         this.predicciones = predicciones;
         this.medidas = medidas;
         this.factores = factores;
@@ -76,22 +79,28 @@ public class AgenteProgreso implements AgenteAdaptativo<PercepcionProgreso, Deci
         this.tx = new TransactionTemplate(transacciones);
         this.json = json;
         this.diasMinimosPercepcion = diasMinimosPercepcion;
+        this.clienteUsuario = clienteUsuario;
     }
 
-    /** Devuelve null cuando no hay datos suficientes: el agente no decide nada en ese caso. */
+    /**
+     * Devuelve null cuando no hay datos suficientes: el agente no decide nada en ese caso.
+     * Con estimacion de Weka evalua el ritmo hacia el peso objetivo. Sin estimacion solo evalua
+     * mantener peso, tomando la primera medida como peso de referencia.
+     */
     @Override
     public PercepcionProgreso percibir(Long usuarioId) {
-        Optional<Prediccion> ultima = predicciones.findByUsuarioIdOrderByFechaPrediccionDesc(usuarioId).stream()
-                .findFirst();
-        if (ultima.isEmpty()) {
-            return null;
-        }
-        Prediccion p = ultima.get();
         List<Medida> historial = medidas.findByUsuarioIdOrderByRegistradoEnAsc(usuarioId);
-        LocalDateTime ahora = LocalDateTime.now();
         if (historial.size() < 2) {
             return null;
         }
+        LocalDateTime ahora = LocalDateTime.now();
+        double pesoActual = historial.get(historial.size() - 1).getPesoKg();
+        Optional<Prediccion> ultima = predicciones.findByUsuarioIdOrderByFechaPrediccionDesc(usuarioId).stream()
+                .findFirst();
+        if (ultima.isEmpty()) {
+            return percibirMantenerPeso(usuarioId, historial, pesoActual, ahora);
+        }
+        Prediccion p = ultima.get();
         if (Duration.between(p.getFechaPrediccion(), ahora).toDays() < diasMinimosPercepcion) {
             return null;
         }
@@ -99,13 +108,30 @@ public class AgenteProgreso implements AgenteAdaptativo<PercepcionProgreso, Deci
         if (ReglasAgente.semanas(p.getFechaPrediccion(), ahora) <= 0) {
             return null;
         }
-        double pesoActual = historial.get(historial.size() - 1).getPesoKg();
         double factor = factores.findById(usuarioId).map(FactorRespuesta::getFactor).orElse(1.0);
         AdherenciaEvaluada adherencia = adherencia(usuarioId, p);
         return new PercepcionProgreso(usuarioId, p.getId(), p.getObjetivo(), p.getPesoInicialKg(),
                 p.getPesoObjetivoKg(), pesoActual, p.getSemanasEstimadas(),
                 ReglasAgente.semanas(p.getFechaPrediccion(), ahora), p.getFechaPrediccion(), factor,
                 adherencia.valor(), adherencia.fuente());
+    }
+
+    /** Mantener peso no necesita estimacion: el objetivo sale del perfil y la referencia es la primera medida. */
+    private PercepcionProgreso percibirMantenerPeso(Long usuarioId, List<Medida> historial, double pesoActual,
+                                                    LocalDateTime ahora) {
+        Optional<String> objetivo = clienteUsuario.objetivoDeUsuario(usuarioId);
+        if (objetivo.isEmpty() || !ReglasAgente.esMantener(objetivo.get())) {
+            return null;
+        }
+        Medida referencia = historial.get(0);
+        if (Duration.between(referencia.getRegistradoEn(), ahora).toDays() < diasMinimosPercepcion) {
+            return null;
+        }
+        double pesoReferencia = referencia.getPesoKg();
+        AdherenciaEvaluada adherencia = adherencia(usuarioId, null);
+        return new PercepcionProgreso(usuarioId, null, ReglasAgente.MANTENER_PESO, pesoReferencia, pesoReferencia,
+                pesoActual, 0, ReglasAgente.semanas(referencia.getRegistradoEn(), ahora), referencia.getRegistradoEn(),
+                1.0, adherencia.valor(), adherencia.fuente());
     }
 
     @Override
@@ -131,10 +157,13 @@ public class AgenteProgreso implements AgenteAdaptativo<PercepcionProgreso, Deci
     @Override
     public void actuar(DecisionProgreso d) {
         tx.executeWithoutResult(estado -> {
-            FactorRespuesta factor = factores.findById(d.usuarioId()).orElseGet(() -> new FactorRespuesta(d.usuarioId()));
-            factor.actualizar(ReglasAgente.redondear3(d.factorNuevo()));
-            factores.save(factor);
-            predicciones.findById(d.prediccionId()).ifPresent(p -> {
+            // El factor solo existe para la estimacion de Weka; mantener peso no tiene estimacion que corregir.
+            if (d.prediccionId() != null) {
+                FactorRespuesta factor = factores.findById(d.usuarioId()).orElseGet(() -> new FactorRespuesta(d.usuarioId()));
+                factor.actualizar(ReglasAgente.redondear3(d.factorNuevo()));
+                factores.save(factor);
+            }
+            predicciones.findById(d.prediccionId() == null ? -1L : d.prediccionId()).ifPresent(p -> {
                 p.setSemanasAjustadas(ReglasAgente.redondear1(d.semanasAjustadas()));
                 p.setFechaAjustada(d.fechaAjustada());
                 p.setFactorAplicado(ReglasAgente.redondear3(d.factorNuevo()));
@@ -186,7 +215,8 @@ public class AgenteProgreso implements AgenteAdaptativo<PercepcionProgreso, Deci
                     (double) remota.get().sesionesCompletadas() / remota.get().sesionesPlanificadas());
             return new AdherenciaEvaluada(valor, "MEDIDA");
         }
-        double declarada = p.getAdherenciaDeclaradaPct() == null ? 100.0 : p.getAdherenciaDeclaradaPct();
+        Double declaradaPct = p == null ? null : p.getAdherenciaDeclaradaPct();
+        double declarada = declaradaPct == null ? 100.0 : declaradaPct;
         return new AdherenciaEvaluada(declarada / 100.0, "DECLARADA");
     }
 
