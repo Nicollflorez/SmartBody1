@@ -55,6 +55,8 @@ smartbody:
     epsilon: ${SMARTBODY_AGENTES_EPSILON:0.1}
     # Semilla del azar: vacia en produccion; fija solo para reproducir pruebas.
     semilla: ${SMARTBODY_AGENTES_SEMILLA:}
+    # Caducidad de propuestas y reversion de semanas de descarga (cada hora por defecto).
+    cron-mantenimiento: ${SMARTBODY_AGENTES_CRON_MANTENIMIENTO:0 0 * * * *}
 
 logging:
   level:

@@ -13,7 +13,7 @@ public class TareasAjustes {
         this.servicio = servicio;
     }
 
-    @Scheduled(cron = "0 0 * * * *")
+    @Scheduled(cron = "${smartbody.agentes.cron-mantenimiento:0 0 * * * *}")
     public void mantenimiento() {
         servicio.expirarCaducados();
         servicio.revertirDescargas();

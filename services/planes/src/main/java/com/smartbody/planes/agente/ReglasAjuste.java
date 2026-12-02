@@ -136,6 +136,14 @@ public final class ReglasAjuste {
         };
     }
 
+    /** Razon para el usuario segun el objetivo: en mantener peso se habla de la referencia, no del ritmo. */
+    public static String razonDe(String objetivo, String estado, AccionAjuste accion) {
+        if (MANTENER_PESO.equals(objetivo)) {
+            return "Tu peso se aleja de tu referencia; te proponemos " + textoAccion(accion) + ".";
+        }
+        return razon(estado, accion);
+    }
+
     public static String razon(String estado, AccionAjuste accion) {
         String propuesta = "te proponemos " + textoAccion(accion) + ".";
         return switch (estado) {

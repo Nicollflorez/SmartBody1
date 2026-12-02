@@ -126,7 +126,7 @@ public class AgentePlanes implements AgenteAdaptativo<PercepcionPlanes, Decision
                     candidatas.isEmpty() ? "Sin cambios que proponer." : SIN_AJUSTE_SEGURO);
         }
         return new DecisionPlanes(p.usuarioId(), p.objetivo(), estado, elegida, false,
-                ReglasAjuste.razon(estado, elegida), parametros(elegida, p.contexto()));
+                ReglasAjuste.razonDe(p.objetivo(), estado, elegida), parametros(elegida, p.contexto()));
     }
 
     @Override
