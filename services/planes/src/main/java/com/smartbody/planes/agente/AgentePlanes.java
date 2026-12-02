@@ -53,11 +53,14 @@ public class AgentePlanes implements AgenteAdaptativo<PercepcionPlanes, Decision
     private final TransactionTemplate tx;
     private final ObjectMapper json;
     private final int diasEntreAjustes;
+    private final com.smartbody.planes.notificacion.AvisosPlanes avisos;
 
     public AgentePlanes(PerfilCliente perfiles, NutricionService nutricion, RestriccionRepository restricciones,
                         AjustePlanRepository ajustes, AgenteMemoriaRepository memoria, AgentePlanesMetricas metricas,
                         PoliticaAjuste politica, PlatformTransactionManager transacciones, ObjectMapper json,
-                        @Value("${smartbody.agentes.dias-entre-ajustes:14}") int diasEntreAjustes) {
+                        @Value("${smartbody.agentes.dias-entre-ajustes:14}") int diasEntreAjustes,
+                        com.smartbody.planes.notificacion.AvisosPlanes avisos) {
+        this.avisos = avisos;
         this.diasEntreAjustes = diasEntreAjustes;
         this.perfiles = perfiles;
         this.nutricion = nutricion;
@@ -150,6 +153,11 @@ public class AgentePlanes implements AgenteAdaptativo<PercepcionPlanes, Decision
         });
         metricas.decision(NOMBRE, d.estado(), d.accion().name());
         metricas.ajuste(estadoInicial.name());
+        if (d.bloqueada()) {
+            avisos.avisar(d.usuarioId(), "AJUSTE_BLOQUEADO", "Consulta a tu profesional de salud", d.razon());
+        } else {
+            avisos.avisar(d.usuarioId(), "AJUSTE_SUGERIDO", "Tienes un ajuste sugerido", d.razon());
+        }
     }
 
     /** Recompensa de un ajuste (0 si el usuario lo rechazo). Actualiza el promedio de su accion. */

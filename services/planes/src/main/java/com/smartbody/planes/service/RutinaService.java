@@ -35,11 +35,14 @@ public class RutinaService {
     private final EjercicioRepository ejercicioRepository;
     private final RutinaRepository rutinaRepository;
     private final GeneradorRutina generador;
+    private final com.smartbody.planes.notificacion.AvisosPlanes avisos;
 
     public RutinaService(ObjetivoRepository objetivoRepository,
                          EjercicioRepository ejercicioRepository,
                          RutinaRepository rutinaRepository,
-                         GeneradorRutina generador) {
+                         GeneradorRutina generador,
+                         com.smartbody.planes.notificacion.AvisosPlanes avisos) {
+        this.avisos = avisos;
         this.objetivoRepository = objetivoRepository;
         this.ejercicioRepository = ejercicioRepository;
         this.rutinaRepository = rutinaRepository;
@@ -67,7 +70,9 @@ public class RutinaService {
         rutina.setDiasPorSemana(perfil.diasPorSemana());
         rutina.setMinutosPorSesion(perfil.minutosPorSesion());
         planificados.forEach(p -> rutina.agregarEjercicio(aEntidad(p)));
-        return RutinaResponse.desde(rutinaRepository.save(rutina));
+        RutinaResponse respuesta = RutinaResponse.desde(rutinaRepository.save(rutina));
+        avisos.avisar(usuarioId, "RUTINA_NUEVA", "Tienes una nueva rutina", "Generamos tu rutina de entrenamiento según tu perfil.");
+        return respuesta;
     }
 
     @Transactional(readOnly = true)

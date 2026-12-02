@@ -35,7 +35,8 @@ class ProgresoServiceTest {
         medidaRepository = mock(MedidaRepository.class);
         cliente = mock(ClienteUsuarioYPlanes.class);
         eventos = mock(ApplicationEventPublisher.class);
-        progresoService = new ProgresoService(medidaRepository, cliente, eventos);
+        progresoService = new ProgresoService(medidaRepository, cliente, eventos,
+                mock(com.smartbody.progreso.notificacion.NotificacionService.class));
         when(medidaRepository.save(any(Medida.class))).thenAnswer(llamada -> llamada.getArgument(0));
     }
 

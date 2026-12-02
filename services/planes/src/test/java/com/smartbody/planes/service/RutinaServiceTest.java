@@ -35,7 +35,7 @@ class RutinaServiceTest {
         rutinaRepository = mock(RutinaRepository.class);
         generador = mock(GeneradorRutina.class);
         rutinaService = new RutinaService(mock(ObjetivoRepository.class), mock(EjercicioRepository.class),
-                rutinaRepository, generador);
+                rutinaRepository, generador, mock(com.smartbody.planes.notificacion.AvisosPlanes.class));
     }
 
     private static PerfilRemoto perfilCompleto() {

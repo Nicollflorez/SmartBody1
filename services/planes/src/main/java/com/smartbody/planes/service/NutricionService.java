@@ -40,11 +40,14 @@ public class NutricionService {
     private final AlimentoRepository alimentoRepository;
     private final PlanNutricionalRepository planRepository;
     private final GeneradorPlanNutricional generador;
+    private final com.smartbody.planes.notificacion.AvisosPlanes avisos;
 
     public NutricionService(ObjetivoRepository objetivoRepository,
                             AlimentoRepository alimentoRepository,
                             PlanNutricionalRepository planRepository,
-                            GeneradorPlanNutricional generador) {
+                            GeneradorPlanNutricional generador,
+                            com.smartbody.planes.notificacion.AvisosPlanes avisos) {
+        this.avisos = avisos;
         this.objetivoRepository = objetivoRepository;
         this.alimentoRepository = alimentoRepository;
         this.planRepository = planRepository;
@@ -54,7 +57,9 @@ public class NutricionService {
     @Transactional
     public PlanNutricionalResponse generar(Long usuarioId, PerfilRemoto perfil) {
         PerfilCliente.exigirCompleto(perfil);
-        return crearPlan(usuarioId, perfil, null);
+        PlanNutricionalResponse plan = crearPlan(usuarioId, perfil, null);
+        avisos.avisar(usuarioId, "PLAN_NUEVO", "Tu plan nutricional está listo", "Preparamos tu plan con calorías, comidas y agua.");
+        return plan;
     }
 
     /**

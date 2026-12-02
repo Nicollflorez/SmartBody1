@@ -55,6 +55,7 @@ public class AgentePlanesServicio {
     private final TransactionTemplate tx;
     private final ObjectMapper json;
     private final int diasCaducidad;
+    private final com.smartbody.planes.notificacion.AvisosPlanes avisos;
     private final boolean habilitado;
 
     public AgentePlanesServicio(AgentePlanes agente, AjustePlanRepository ajustes, RutinaRepository rutinas,
@@ -63,7 +64,9 @@ public class AgentePlanesServicio {
                                 AgentePlanesMetricas metricas, ClienteAgentesProgreso progreso,
                                 PlatformTransactionManager transacciones, ObjectMapper json,
                                 @Value("${smartbody.agentes.enabled:true}") boolean habilitado,
-                                @Value("${smartbody.agentes.dias-caducidad:7}") int diasCaducidad) {
+                                @Value("${smartbody.agentes.dias-caducidad:7}") int diasCaducidad,
+                                com.smartbody.planes.notificacion.AvisosPlanes avisos) {
+        this.avisos = avisos;
         this.diasCaducidad = diasCaducidad;
         this.agente = agente;
         this.ajustes = ajustes;
@@ -138,6 +141,7 @@ public class AgentePlanesServicio {
     public AjusteResponse aceptar(Long usuarioId, Long ajusteId, PerfilRemoto perfil) {
         Resultado resultado = tx.execute(estado -> aplicar(usuarioId, ajusteId, perfil));
         metricas.ajuste(EstadoAjuste.ACEPTADO.name());
+        avisos.avisar(usuarioId, "AJUSTE_APLICADO", "Tu plan se actualizó", "Aplicamos el cambio que aceptaste en tu plan.");
         try {
             progreso.enviarAjusteAplicado(resultado.aviso());
             registro.registrarEnviado(resultado.aviso().mensajeId(), "PLANES", "PROGRESO", "AJUSTE_APLICADO",
