@@ -14,6 +14,7 @@ import com.smartbody.planes.repository.AgenteMemoriaRepository;
 import com.smartbody.planes.repository.AjustePlanRepository;
 import com.smartbody.planes.repository.RestriccionRepository;
 import com.smartbody.planes.service.NutricionService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static com.smartbody.planes.agente.ReglasAjuste.DIAS_ENTRE_AJUSTES;
+
 
 /**
  * Agente de planes. Recibe el informe de progreso, elige un ajuste de rutina o de nutricion (con
@@ -51,10 +52,13 @@ public class AgentePlanes implements AgenteAdaptativo<PercepcionPlanes, Decision
     private final PoliticaAjuste politica;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
+    private final int diasEntreAjustes;
 
     public AgentePlanes(PerfilCliente perfiles, NutricionService nutricion, RestriccionRepository restricciones,
                         AjustePlanRepository ajustes, AgenteMemoriaRepository memoria, AgentePlanesMetricas metricas,
-                        PoliticaAjuste politica, PlatformTransactionManager transacciones, ObjectMapper json) {
+                        PoliticaAjuste politica, PlatformTransactionManager transacciones, ObjectMapper json,
+                        @Value("${smartbody.agentes.dias-entre-ajustes:14}") int diasEntreAjustes) {
+        this.diasEntreAjustes = diasEntreAjustes;
         this.perfiles = perfiles;
         this.nutricion = nutricion;
         this.restricciones = restricciones;
@@ -76,7 +80,7 @@ public class AgentePlanes implements AgenteAdaptativo<PercepcionPlanes, Decision
         boolean saludRequiereValoracion = !ids.isEmpty() && restricciones.findAllById(ids).stream()
                 .anyMatch(r -> r.getTipo() == TipoRestriccion.SALUD);
         boolean ajusteReciente = ajustes.existsByUsuarioIdAndCreadoEnAfter(usuarioId,
-                LocalDateTime.now().minusDays(DIAS_ENTRE_AJUSTES));
+                LocalDateTime.now().minusDays(diasEntreAjustes));
         ReglasAjuste.Contexto contexto = new ReglasAjuste.Contexto(
                 perfil.sexo() == Sexo.MASCULINO,
                 nutricion.caloriasActuales(usuarioId, perfil),

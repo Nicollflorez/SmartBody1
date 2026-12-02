@@ -170,7 +170,13 @@ Script `database/04_agentes.sql` (idempotente; se puede ejecutar varias veces):
 | `SMARTBODY_AGENTES_DIAS_MINIMOS` | progreso | `7` | Días mínimos desde la estimación. Solo para pruebas. |
 | `SMARTBODY_AGENTES_EPSILON` | planes | `0.1` | Probabilidad de explorar una acción al azar. |
 | `SMARTBODY_AGENTES_SEMILLA` | planes | vacía | Semilla del azar. Vacía en producción. |
-| `SMARTBODY_AGENTES_CRON_RECOMPENSAS` | progreso | `0 0 * * * *` | Cada cuánto se revisan las recompensas de 14 días. |
+| `SMARTBODY_AGENTES_CRON_RECOMPENSAS` | progreso | `0 0 * * * *` | Cada cuánto se revisan las recompensas. |
+| `SMARTBODY_AGENTES_DIAS_RECOMPENSA` | progreso | `14` | Días desde el ajuste hasta medir su recompensa. |
+| `SMARTBODY_AGENTES_DIAS_CADUCIDAD` | planes | `7` | Días para que una propuesta sin respuesta caduque. |
+| `SMARTBODY_AGENTES_DIAS_ENTRE_AJUSTES` | planes | `14` | Días mínimos entre dos propuestas al mismo usuario. |
+
+Para probar sin esperar semanas, usa `tests/e2e/levantar-servicios.ps1 -Modo pruebas` (horarios cortos y plazos de
+prueba). Con `-Modo produccion` (el predeterminado) no se define ninguna variable de prueba.
 | `SMARTBODY_AGENTES_CRON_MANTENIMIENTO` | planes | `0 0 * * * *` | Cada cuánto se caducan propuestas y se revierten las semanas de descarga. |
 | `SMARTBODY_URL_PROGRESO` | planes | `http://localhost:8083` | Dónde está progreso. |
 

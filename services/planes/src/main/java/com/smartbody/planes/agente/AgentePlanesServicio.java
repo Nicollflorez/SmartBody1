@@ -54,6 +54,7 @@ public class AgentePlanesServicio {
     private final ClienteAgentesProgreso progreso;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
+    private final int diasCaducidad;
     private final boolean habilitado;
 
     public AgentePlanesServicio(AgentePlanes agente, AjustePlanRepository ajustes, RutinaRepository rutinas,
@@ -61,7 +62,9 @@ public class AgentePlanesServicio {
                                 VersionadorRutina versionador, RegistroMensajesAgente registro,
                                 AgentePlanesMetricas metricas, ClienteAgentesProgreso progreso,
                                 PlatformTransactionManager transacciones, ObjectMapper json,
-                                @Value("${smartbody.agentes.enabled:true}") boolean habilitado) {
+                                @Value("${smartbody.agentes.enabled:true}") boolean habilitado,
+                                @Value("${smartbody.agentes.dias-caducidad:7}") int diasCaducidad) {
+        this.diasCaducidad = diasCaducidad;
         this.agente = agente;
         this.ajustes = ajustes;
         this.rutinas = rutinas;
@@ -166,7 +169,7 @@ public class AgentePlanesServicio {
     public void expirarCaducados() {
         tx.executeWithoutResult(estado -> {
             for (AjustePlan ajuste : ajustes.findByEstadoAndCreadoEnBefore(EstadoAjuste.PROPUESTO,
-                    LocalDateTime.now().minusDays(ReglasAjuste.DIAS_CADUCIDAD))) {
+                    LocalDateTime.now().minusDays(diasCaducidad))) {
                 ajuste.resolver(EstadoAjuste.EXPIRADO, LocalDateTime.now());
                 metricas.ajuste(EstadoAjuste.EXPIRADO.name());
             }
@@ -251,8 +254,8 @@ public class AgentePlanesServicio {
         return ajuste;
     }
 
-    private static boolean caducado(AjustePlan ajuste) {
-        return ajuste.getCreadoEn().isBefore(LocalDateTime.now().minusDays(ReglasAjuste.DIAS_CADUCIDAD));
+    private boolean caducado(AjustePlan ajuste) {
+        return ajuste.getCreadoEn().isBefore(LocalDateTime.now().minusDays(diasCaducidad));
     }
 
     private Map<String, Object> leer(String parametros) {

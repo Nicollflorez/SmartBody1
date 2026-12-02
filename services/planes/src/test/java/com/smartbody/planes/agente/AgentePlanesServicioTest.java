@@ -53,7 +53,7 @@ class AgentePlanesServicioTest {
         progreso = mock(ClienteAgentesProgreso.class);
         servicio = new AgentePlanesServicio(agente, ajustes, rutinas, mock(SesionCompletadaRepository.class),
                 mock(NutricionService.class), versionador, registro, mock(AgentePlanesMetricas.class), progreso,
-                mock(PlatformTransactionManager.class), new ObjectMapper(), true);
+                mock(PlatformTransactionManager.class), new ObjectMapper(), true, 7);
     }
 
     @Test
@@ -140,7 +140,7 @@ class AgentePlanesServicioTest {
         AgentePlanesServicio apagado = new AgentePlanesServicio(agente, ajustes, rutinas,
                 mock(SesionCompletadaRepository.class), mock(NutricionService.class), versionador, registro,
                 mock(AgentePlanesMetricas.class), progreso, mock(PlatformTransactionManager.class),
-                new ObjectMapper(), false);
+                new ObjectMapper(), false, 7);
 
         assertThat(apagado.procesarInforme(informe("m-9"))).isEqualTo("DESHABILITADO");
     }

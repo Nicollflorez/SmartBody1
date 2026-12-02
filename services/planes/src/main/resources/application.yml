@@ -57,6 +57,9 @@ smartbody:
     semilla: ${SMARTBODY_AGENTES_SEMILLA:}
     # Caducidad de propuestas y reversion de semanas de descarga (cada hora por defecto).
     cron-mantenimiento: ${SMARTBODY_AGENTES_CRON_MANTENIMIENTO:0 0 * * * *}
+    # Plazos de negocio: dias para caducar una propuesta y dias minimos entre dos ajustes.
+    dias-caducidad: ${SMARTBODY_AGENTES_DIAS_CADUCIDAD:7}
+    dias-entre-ajustes: ${SMARTBODY_AGENTES_DIAS_ENTRE_AJUSTES:14}
 
 logging:
   level:

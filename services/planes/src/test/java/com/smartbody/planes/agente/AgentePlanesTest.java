@@ -29,7 +29,7 @@ class AgentePlanesTest {
         agente = new AgentePlanes(mock(PerfilCliente.class), mock(NutricionService.class),
                 mock(RestriccionRepository.class), mock(AjustePlanRepository.class), mock(AgenteMemoriaRepository.class),
                 mock(AgentePlanesMetricas.class), new PoliticaAjuste(new Random(42), 0.0),
-                mock(PlatformTransactionManager.class), new ObjectMapper());
+                mock(PlatformTransactionManager.class), new ObjectMapper(), 14);
     }
 
     @Test

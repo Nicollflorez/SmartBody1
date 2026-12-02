@@ -34,7 +34,7 @@ class AgenteProgresoServicioTest {
         return new AgenteProgresoServicio(mock(AgenteProgreso.class), mock(MedidaRepository.class),
                 mock(PrediccionRepository.class), memoria, mock(FactorRespuestaRepository.class),
                 mock(ClienteAgentesPlanes.class), registro, mock(AgenteMetricas.class), new ObjectMapper(),
-                mock(PlatformTransactionManager.class), habilitado, mock(ClienteUsuarioYPlanes.class));
+                mock(PlatformTransactionManager.class), habilitado, mock(ClienteUsuarioYPlanes.class), 14);
     }
 
     private static AjusteAplicadoMensaje ajuste(String mensajeId) {
@@ -66,7 +66,7 @@ class AgenteProgresoServicioTest {
         when(predicciones.findByUsuarioIdOrderByFechaPrediccionDesc(4L)).thenReturn(List.of(prediccion()));
         return new AgenteProgresoServicio(mock(AgenteProgreso.class), mock(MedidaRepository.class), predicciones,
                 memoria, mock(FactorRespuestaRepository.class), mock(ClienteAgentesPlanes.class), registro,
-                mock(AgenteMetricas.class), new ObjectMapper(), mock(PlatformTransactionManager.class), habilitado, mock(ClienteUsuarioYPlanes.class));
+                mock(AgenteMetricas.class), new ObjectMapper(), mock(PlatformTransactionManager.class), habilitado, mock(ClienteUsuarioYPlanes.class), 14);
     }
 
     @Test
@@ -107,7 +107,7 @@ class AgenteProgresoServicioTest {
         AgenteProgresoServicio servicio = new AgenteProgresoServicio(mock(AgenteProgreso.class), medidas,
                 mock(PrediccionRepository.class), memoria, mock(FactorRespuestaRepository.class),
                 mock(ClienteAgentesPlanes.class), registro, mock(AgenteMetricas.class), new ObjectMapper(),
-                mock(PlatformTransactionManager.class), true, perfiles);
+                mock(PlatformTransactionManager.class), true, perfiles, 14);
 
         assertThat(servicio.recibirAjustePlan(ajuste("m-5"))).isEqualTo("RECIBIDO");
         verify(memoria).save(any(AgenteMemoria.class));

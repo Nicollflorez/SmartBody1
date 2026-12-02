@@ -55,6 +55,8 @@ smartbody:
     cron-recompensas: ${SMARTBODY_AGENTES_CRON_RECOMPENSAS:0 0 * * * *}
     # Dias minimos desde la estimacion para empezar a decidir (7 en produccion; menos solo para pruebas).
     dias-minimos-percepcion: ${SMARTBODY_AGENTES_DIAS_MINIMOS:7}
+    # Dias desde el ajuste hasta medir su recompensa (14 por defecto).
+    dias-recompensa: ${SMARTBODY_AGENTES_DIAS_RECOMPENSA:14}
 
 logging:
   level:

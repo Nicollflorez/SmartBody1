@@ -45,14 +45,17 @@ public class AgenteProgresoServicio {
     private final TransactionTemplate tx;
     private final boolean habilitado;
     private final ClienteUsuarioYPlanes clienteUsuario;
+    private final int diasRecompensa;
 
     public AgenteProgresoServicio(AgenteProgreso agente, MedidaRepository medidas, PrediccionRepository predicciones,
                                   AgenteMemoriaRepository memoria, FactorRespuestaRepository factores,
                                   ClienteAgentesPlanes planes, RegistroMensajesAgente registro, AgenteMetricas metricas,
                                   ObjectMapper json, PlatformTransactionManager transacciones,
                                   @Value("${smartbody.agentes.enabled:true}") boolean habilitado,
-                                  ClienteUsuarioYPlanes clienteUsuario) {
+                                  ClienteUsuarioYPlanes clienteUsuario,
+                                  @Value("${smartbody.agentes.dias-recompensa:14}") int diasRecompensa) {
         this.clienteUsuario = clienteUsuario;
+        this.diasRecompensa = diasRecompensa;
         this.agente = agente;
         this.medidas = medidas;
         this.predicciones = predicciones;
@@ -103,7 +106,7 @@ public class AgenteProgresoServicio {
             return;
         }
         LocalDateTime ahora = LocalDateTime.now();
-        LocalDateTime limite = ahora.minusDays(ReglasAgente.DIAS_HASTA_RECOMPENSA);
+        LocalDateTime limite = ahora.minusDays(diasRecompensa);
         List<AgenteMemoria> pendientes = memoria.findByAgenteAndAccionAndRecompensaIsNullAndCreadoEnBefore(
                 AgenteProgreso.NOMBRE, AgenteProgreso.ACCION_AJUSTE, limite);
         for (AgenteMemoria ajuste : pendientes) {
