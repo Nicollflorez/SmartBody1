@@ -1,4 +1,4 @@
-# Etapa 8: Prometheus raspa el backend (Service "backend") y Grafana muestra el panel.
+# Etapa 8: Prometheus raspa los cuatro servicios y Grafana muestra el panel.
 # La configuracion viene de devops/prometheus y devops/grafana (ConfigMaps creados por k8s/desplegar.sh).
 apiVersion: v1
 kind: Service

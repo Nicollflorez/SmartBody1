@@ -1,5 +1,5 @@
-# Etapa 8: Prometheus recolecta las metricas que el backend expone en /actuator/prometheus
-# (Spring Boot Actuator + Micrometer): peticiones HTTP, latencias, errores, JVM, pool de conexiones.
+# Etapa 8 en microservicios: Prometheus raspa /actuator/prometheus de los cuatro servicios.
+# La etiqueta "application" (Micrometer) distingue cada uno en el panel de Grafana.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
@@ -8,12 +8,17 @@ rule_files:
   - alertas.yml
 
 scrape_configs:
-  - job_name: smartbody-backend
+  - job_name: smartbody-servicios
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["backend:8080"]
-        labels:
-          servicio: backend
+      - targets: ["auth:8080"]
+        labels: { servicio: auth }
+      - targets: ["planes:8080"]
+        labels: { servicio: planes }
+      - targets: ["progreso:8080"]
+        labels: { servicio: progreso }
+      - targets: ["admin:8080"]
+        labels: { servicio: admin }
 
   - job_name: prometheus
     static_configs:

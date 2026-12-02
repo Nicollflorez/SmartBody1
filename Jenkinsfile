@@ -1,9 +1,10 @@
 // Pipeline de lanzamiento de Smartbody (Etapa 5: gestion de lanzamientos).
 //
+// Arquitectura: microservicios (auth, planes, progreso, admin) detras de Nginx como gateway.
 // Fases: Build -> Test -> Package -> Publish -> Release.
-//   - Cada ejecucion en main publica un SNAPSHOT en GitHub Packages (repositorio de artefactos).
+//   - Cada ejecucion en main publica el APK SNAPSHOT en GitHub Packages (repositorio de artefactos).
 //   - Con PUBLICAR_RELEASE=true se pide aprobacion, se publica la version oficial, se etiqueta
-//     en Git (vX.Y.Z) y el artefacto queda listo para la Etapa 6 (despliegue con Docker/Kubernetes).
+//     en Git (vX.Y.Z) y las imagenes quedan listas para el despliegue con Docker/Kubernetes.
 //
 // Corre en un agente Windows con JDK 17 y el SDK de Android (ANDROID_HOME). Maven y Gradle
 // usan su wrapper, asi que no hace falta instalarlos en Jenkins.
@@ -25,7 +26,7 @@ pipeline {
         string(name: 'VERSION_RELEASE', defaultValue: '',
             description: 'Version a liberar, por ejemplo 1.0.0. Vacia: se usa la del pom sin -SNAPSHOT')
         string(name: 'API_BASE_URL', defaultValue: 'http://10.0.2.2:8080/',
-            description: 'URL del backend que se compila dentro del APK (BuildConfig.API_BASE_URL)')
+            description: 'URL del gateway que se compila dentro del APK (BuildConfig.API_BASE_URL)')
     }
 
     environment {
@@ -45,13 +46,13 @@ pipeline {
             steps {
                 checkout scm
                 script {
-                    // Version con la que se compila y publica todo el lanzamiento.
-                    dir('backend') {
+                    // Version con la que se compila y publica todo el lanzamiento (los cuatro servicios).
+                    dir('services') {
                         def versionPom = bat(returnStdout: true,
                             script: "@${MVN} -q help:evaluate -Dexpression=project.version -DforceStdout").trim()
                         if (params.PUBLICAR_RELEASE) {
                             env.VERSION = params.VERSION_RELEASE?.trim() ?: versionPom.replace('-SNAPSHOT', '')
-                            bat "${MVN} versions:set -DnewVersion=${env.VERSION} -DgenerateBackupPoms=false"
+                            bat "${MVN} versions:set -DnewVersion=${env.VERSION} -DprocessAllModules -DgenerateBackupPoms=false"
                         } else {
                             env.VERSION = versionPom
                         }
@@ -63,18 +64,18 @@ pipeline {
             }
         }
 
-        stage('Build: backend') {
+        stage('Build: servicios') {
             steps {
-                dir('backend') { bat "${MVN} -DskipTests compile" }
+                dir('services') { bat "${MVN} -DskipTests compile" }
             }
         }
 
-        stage('Test: backend') {
+        stage('Test: servicios') {
             steps {
-                dir('backend') { bat "${MVN} test" }
+                dir('services') { bat "${MVN} test" }
             }
             post {
-                always { junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml' }
+                always { junit allowEmptyResults: true, testResults: 'services/*/target/surefire-reports/*.xml' }
             }
         }
 
@@ -94,14 +95,14 @@ pipeline {
 
         stage('Package') {
             steps {
-                dir('backend') { bat "${MVN} -DskipTests package" }
-                archiveArtifacts artifacts: 'backend/target/smartbody-backend-*.jar, android/app/build/outputs/apk/release/*.apk',
+                dir('services') { bat "${MVN} -DskipTests package" }
+                archiveArtifacts artifacts: 'services/*/target/smartbody-*.jar, android/app/build/outputs/apk/release/*.apk',
                                  fingerprint: true
             }
         }
 
         stage('Publish: snapshot') {
-            // Solo compilaciones de main que no son release: sube el SNAPSHOT al repositorio de artefactos.
+            // Solo compilaciones de main que no son release: sube el APK SNAPSHOT al repositorio de artefactos.
             when { allOf { environment name: 'ES_MAIN', value: 'true'; not { expression { params.PUBLICAR_RELEASE } } } }
             steps { publicarArtefactos() }
         }
@@ -122,13 +123,13 @@ pipeline {
                         bat """
                             git config user.name "Jenkins Smartbody"
                             git config user.email "jenkins@smartbody.local"
-                            git add backend/pom.xml
+                            git add services
                             git commit -m "Release v${env.VERSION}"
                             git tag -a v${env.VERSION} -m "Smartbody v${env.VERSION}"
-                            cd backend
-                            ${MVN} versions:set -DnewVersion=${siguiente} -DgenerateBackupPoms=false
+                            cd services
+                            ${MVN} versions:set -DnewVersion=${siguiente} -DprocessAllModules -DgenerateBackupPoms=false
                             cd ..
-                            git add backend/pom.xml
+                            git add services
                             git commit -m "Siguiente version de desarrollo ${siguiente}"
                             @git push https://%GITHUB_ACTOR%:%GITHUB_TOKEN%@github.com/${GITHUB_OWNER}/${GITHUB_REPO}.git HEAD:main v${env.VERSION}
                         """
@@ -145,12 +146,11 @@ pipeline {
     }
 }
 
-// Sube el jar del backend y el APK (como artefacto Maven) a GitHub Packages.
+// Sube el APK (como artefacto Maven) a GitHub Packages.
 def publicarArtefactos() {
     withCredentials([usernamePassword(credentialsId: 'github-packages',
                                       usernameVariable: 'GITHUB_ACTOR', passwordVariable: 'GITHUB_TOKEN')]) {
-        dir('backend') {
-            bat "${MVN} -s ${MAVEN_SETTINGS} -DskipTests -Dgithub.owner=${GITHUB_OWNER} -Dgithub.repo=${GITHUB_REPO} deploy"
+        dir('services') {
             bat "${MVN} -s ${MAVEN_SETTINGS} deploy:deploy-file " +
                 "-DrepositoryId=github -Durl=${PACKAGES_URL} " +
                 "-DgroupId=com.smartbody -DartifactId=smartbody-android -Dversion=${env.VERSION} -Dpackaging=apk " +

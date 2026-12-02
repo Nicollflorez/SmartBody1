@@ -1,24 +1,29 @@
 #!/usr/bin/env sh
-# Despliega Smartbody en el cluster actual de kubectl (Etapa 6 + 7).
+# Despliega Smartbody en microservicios en el cluster actual de kubectl.
 #
-#   k8s/desplegar.sh                                   # imagen :latest del Container Registry
-#   BACKEND_IMAGE=registry.gitlab.com/nicollflorez/smartbody/backend:1.0.3 k8s/desplegar.sh
+#   k8s/desplegar.sh                       # imagenes :latest del Container Registry
+#   VERSION=1.0.4-SNAPSHOT k8s/desplegar.sh
 #
-# 1. ConfigMaps con los scripts SQL (/database) y la configuracion de Nginx (/devops/nginx).
-# 2. Secret con el par de claves RSA del JWT (se genera una sola vez y lo comparten todas las replicas).
+# 1. ConfigMaps: scripts SQL de los tres esquemas, Nginx como gateway, Prometheus y Grafana.
+# 2. Secrets: par de claves RSA del JWT (una sola vez) y token interno entre servicios.
 # 3. kubectl apply -k k8s/base y espera a que todo este listo.
 set -eu
 
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
 NS=smartbody
+REGISTRO=${REGISTRO:-registry.gitlab.com/nicollflorez/smartbody}
 
 kubectl apply -f "$RAIZ/k8s/comun/namespace.yaml"
 
 kubectl -n $NS create configmap smartbody-sql --from-file="$RAIZ/database" \
     --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n $NS create configmap smartbody-nginx --from-file="$RAIZ/devops/nginx" \
+kubectl -n $NS create configmap smartbody-nginx \
+    --from-file=nginx.conf="$RAIZ/devops/nginx/gateway.conf" \
+    --from-file=proxy_params_smartbody="$RAIZ/devops/nginx/proxy_params_smartbody" \
     --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n $NS create configmap smartbody-prometheus --from-file="$RAIZ/devops/prometheus" \
+kubectl -n $NS create configmap smartbody-prometheus \
+    --from-file=prometheus.yml="$RAIZ/devops/prometheus/prometheus.yml" \
+    --from-file=alertas.yml="$RAIZ/devops/prometheus/alertas.yml" \
     --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n $NS create configmap smartbody-grafana-datasources \
     --from-file="$RAIZ/devops/grafana/provisioning/datasources" --dry-run=client -o yaml | kubectl apply -f -
@@ -34,21 +39,26 @@ if ! kubectl -n $NS get secret smartbody-jwt-keys >/dev/null 2>&1; then
     rm -rf "$TMP"
     echo "Claves RSA del JWT generadas en el Secret smartbody-jwt-keys."
 fi
-
-kubectl apply -k "$RAIZ/k8s/base"
-
-if [ -n "${BACKEND_IMAGE:-}" ]; then
-    kubectl -n $NS set image deployment/backend backend="$BACKEND_IMAGE"
+if ! kubectl -n $NS get secret smartbody-interno >/dev/null 2>&1; then
+    kubectl -n $NS create secret generic smartbody-interno --from-literal=token="$(openssl rand -hex 32)"
+    echo "Token interno entre servicios generado en el Secret smartbody-interno."
 fi
-# BACKEND_REPLICAS=1 en clusters pequenos (por ejemplo el kind del pipeline).
-if [ -n "${BACKEND_REPLICAS:-}" ]; then
-    kubectl -n $NS scale deployment/backend --replicas="$BACKEND_REPLICAS"
+
+# Con VERSION se aplica directamente la etiqueta de imagen pedida (un solo rollout).
+if [ -n "${VERSION:-}" ]; then
+    kubectl kustomize "$RAIZ/k8s/base" \
+        | sed -E "s#registry\.gitlab\.com/nicollflorez/smartbody/(auth|planes|progreso|admin):latest#$REGISTRO/\1:$VERSION#g" \
+        | kubectl apply -f -
+else
+    kubectl apply -k "$RAIZ/k8s/base"
 fi
 
 kubectl -n $NS rollout status statefulset/mysql --timeout=300s
-kubectl -n $NS rollout status deployment/backend --timeout=420s
+for s in auth planes progreso admin; do
+    kubectl -n $NS rollout status deployment/$s --timeout=600s
+done
 kubectl -n $NS rollout status deployment/nginx --timeout=120s
 kubectl -n $NS rollout status deployment/prometheus --timeout=120s
 kubectl -n $NS rollout status deployment/grafana --timeout=180s
 kubectl -n $NS get pods,svc
-echo "Smartbody desplegado: API http://<nodo>:30080/api/ping - Grafana http://<nodo>:30300"
+echo "Smartbody (microservicios) desplegado: API http://<nodo>:30080/api/ping - Grafana http://<nodo>:30300"

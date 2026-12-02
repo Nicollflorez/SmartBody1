@@ -1,7 +1,8 @@
-
 #
-# Corre integramente en los runners de gitlab.com: 
-# Variable opcional del proyecto  GITLAB_PUSH_TOKEN 
+# Corre integramente en los runners de gitlab.com:
+# Variable opcional del proyecto  GITLAB_PUSH_TOKEN
+#
+# Arquitectura: microservicios (auth, planes, progreso, admin) detras de Nginx como gateway.
 
 # Opciones del formulario "Run pipeline" (Build > Pipelines > New pipeline > Inputs).
 spec:
@@ -17,7 +18,7 @@ spec:
     api_base_url:
       type: string
       default: "http://10.0.2.2:8080/"
-      description: "URL del backend que se compila dentro del APK (BuildConfig.API_BASE_URL)"
+      description: "URL del gateway que se compila dentro del APK (BuildConfig.API_BASE_URL)"
 ---
 stages: [version, build, test, package, docker, deploy, publish, release]
 
@@ -39,14 +40,6 @@ workflow:
 default:
   interruptible: true
 
-.backend:
-  image: eclipse-temurin:17-jdk
-  cache:
-    key: maven
-    paths: [.m2/repository]
-  before_script:
-    - cd backend
-
 .android:
   image: ghcr.io/cirruslabs/android-sdk:36
   cache:
@@ -59,7 +52,12 @@ default:
 # ---------------------------------------------------------------- version
 version:
   stage: version
-  extends: .backend
+  image: eclipse-temurin:17-jdk
+  cache:
+    key: maven
+    paths: [.m2/repository]
+  before_script:
+    - cd services
   script:
     - POM=$($MVN -q help:evaluate -Dexpression=project.version -DforceStdout)
     - |
@@ -82,17 +80,6 @@ version:
       dotenv: version.env
 
 # ---------------------------------------------------------------- build
-build:backend:
-  stage: build
-  extends: .backend
-  needs: [version]
-  script:
-    - $MVN versions:set -DnewVersion=$VERSION -DgenerateBackupPoms=false
-    - $MVN -DskipTests compile
-  artifacts:
-    paths: [backend/target/classes, backend/pom.xml]
-    expire_in: 1 day
-
 build:android:
   stage: build
   extends: .android
@@ -107,17 +94,6 @@ build:android:
     expire_in: 1 week
 
 # ---------------------------------------------------------------- test
-test:backend:
-  stage: test
-  extends: .backend
-  needs: [version, build:backend]
-  script:
-    - $MVN test
-  artifacts:
-    when: always
-    reports:
-      junit: backend/target/surefire-reports/TEST-*.xml
-
 test:android:
   stage: test
   extends: .android
@@ -129,18 +105,6 @@ test:android:
     when: always
     reports:
       junit: android/app/build/test-results/testDebugUnitTest/TEST-*.xml
-
-# ---------------------------------------------------------------- package
-package:backend:
-  stage: package
-  extends: .backend
-  needs: [version, build:backend, test:backend]
-  script:
-    - $MVN -DskipTests package
-  artifacts:
-    name: "smartbody-backend-$VERSION"
-    paths: [backend/target/smartbody-backend-*.jar, backend/pom.xml]
-    expire_in: 1 week
 
 # ---------------------------------------------------------------- microservicios (services/)
 .servicios:
@@ -183,34 +147,9 @@ package:servicios:
     paths: [services/*/target/smartbody-*.jar]
     expire_in: 1 week
 
-# ---------------------------------------------------------------- docker 
-# Construye la imagen del backend con el jar que paso las pruebas y la publica en el
-# Container Registry del proyecto. Kaniko no necesita un demonio de Docker en el runner.
-docker:backend:
-  stage: docker
-  retry: 2
-  image:
-    name: gcr.io/kaniko-project/executor:v1.23.2-debug
-    entrypoint: [""]
-  needs: [version, package:backend]
-  variables:
-    IMAGEN: $CI_REGISTRY_IMAGE/backend
-  script:
-    - mkdir -p /kaniko/.docker
-    - AUTH=$(printf "%s:%s" "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
-    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"auth\":\"$AUTH\"}}}" > /kaniko/.docker/config.json
-    - DESTINOS="--destination $IMAGEN:$VERSION"
-    - if [ "$CI_COMMIT_BRANCH" = "main" ]; then DESTINOS="$DESTINOS --destination $IMAGEN:latest"; fi
-    - /kaniko/executor
-        --context "$CI_PROJECT_DIR/backend"
-        --dockerfile "$CI_PROJECT_DIR/backend/Dockerfile"
-        --build-arg JAR_FILE=target/smartbody-backend-$VERSION.jar
-        --label org.opencontainers.image.version=$VERSION
-        --label org.opencontainers.image.revision=$CI_COMMIT_SHA
-        $DESTINOS
-    - 'echo "Imagen publicada: $IMAGEN:$VERSION"'
-
+# ---------------------------------------------------------------- docker
 # Una imagen por microservicio (auth, planes, progreso, admin) a partir de los jars ya probados.
+# Kaniko no necesita un demonio de Docker en el runner.
 docker:servicios:
   stage: docker
   retry: 2
@@ -238,16 +177,15 @@ docker:servicios:
         $DESTINOS
     - 'echo "Imagen publicada: $IMAGEN:$VERSION"'
 
-# ---------------------------------------------------------------- deploy 
-# Valida la configuracion de Nginx y los manifiestos de Kubernetes sin necesitar un cluster.
+# ---------------------------------------------------------------- deploy
+# Valida la configuracion de Nginx (gateway) y los manifiestos de Kubernetes sin necesitar un cluster.
 nginx:validate:
   stage: deploy
   image: nginx:1.27-alpine
   needs: []
   script:
     - cp devops/nginx/proxy_params_smartbody /etc/nginx/proxy_params_smartbody
-    - echo "127.0.0.1 backend auth planes progreso admin" >> /etc/hosts
-    - cp devops/nginx/nginx.conf /etc/nginx/nginx.conf && nginx -t
+    - echo "127.0.0.1 auth planes progreso admin" >> /etc/hosts
     - cp devops/nginx/gateway.conf /etc/nginx/nginx.conf && nginx -t
 
 k8s:validate:
@@ -256,59 +194,14 @@ k8s:validate:
   needs: []
   script:
     - wget -qO- https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz -C /usr/local/bin
-    - kubectl kustomize k8s/base > manifiestos.yaml
-    - kubectl kustomize k8s/microservicios > manifiestos-microservicios.yaml
-    - kubeconform -strict -summary -kubernetes-version 1.31.0 manifiestos.yaml manifiestos-microservicios.yaml
+    - kubectl kustomize k8s/base > manifiestos-microservicios.yaml
+    - kubeconform -strict -summary -kubernetes-version 1.31.0 manifiestos-microservicios.yaml
   artifacts:
-    paths: [manifiestos.yaml, manifiestos-microservicios.yaml]
+    paths: [manifiestos-microservicios.yaml]
     expire_in: 1 week
 
-# Despliegue real en un cluster Kubernetes efimero (kind) dentro del runner: aplica k8s/desplegar.sh
-# con la imagen recien publicada y comprueba la API a traves de Nginx.
-k8s:kind:
-  stage: deploy
-  image: docker:27
-  services:
-    - docker:27-dind
-  needs: [version, docker:backend, k8s:validate, nginx:validate]
-  variables:
-    DOCKER_HOST: tcp://docker:2376
-    DOCKER_TLS_CERTDIR: /certs
-    DOCKER_TLS_VERIFY: "1"
-    DOCKER_CERT_PATH: /certs/client
-    KIND_VERSION: v0.24.0
-    KUBECTL_VERSION: v1.31.2
-  before_script:
-    - apk add --no-cache curl bash openssl
-    - curl -sLo /usr/local/bin/kind "https://kind.sigs.k8s.io/dl/$KIND_VERSION/kind-linux-amd64" && chmod +x /usr/local/bin/kind
-    - curl -sLo /usr/local/bin/kubectl "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl" && chmod +x /usr/local/bin/kubectl
-  script:
-    # Sin --wait: kind intentaria hablar con el API server por localhost, que aqui es el servicio "docker" (dind).
-    - kind create cluster --name smartbody --config k8s/ci/kind.yaml
-    - PUERTO=$(kubectl config view -o jsonpath='{.clusters[?(@.name=="kind-smartbody")].cluster.server}' | sed 's#.*:##')
-    - kubectl config set-cluster kind-smartbody --server="https://docker:$PUERTO" --insecure-skip-tls-verify=true
-    - kubectl config unset clusters.kind-smartbody.certificate-authority-data
-    - kubectl wait --for=condition=Ready node --all --timeout=180s
-    - kubectl get nodes
-    - BACKEND_IMAGE="$CI_REGISTRY_IMAGE/backend:$VERSION" BACKEND_REPLICAS=1 sh k8s/desplegar.sh
-    # Prueba de humo a traves de Nginx (NodePort 30080 publicado en el host de dind).
-    - curl -sf http://docker:30080/api/ping
-    - curl -sf http://docker:30080/actuator/health
-    - curl -s -o /dev/null -w "%{http_code}\n" http://docker:30080/api/users/me | grep -q 401
-    - kubectl -n smartbody get pods -o wide
-    # Etapa 4: pruebas end-to-end de la API (coleccion Postman ejecutada con Newman) sobre el despliegue.
-    - apk add --no-cache nodejs npm >/dev/null && npm install -g --silent newman
-    - newman run tests/e2e/smartbody.postman_collection.json --env-var baseUrl=http://docker:30080
-        --reporters cli,junit --reporter-junit-export e2e-api.xml
-  after_script:
-    - kind delete cluster --name smartbody || true
-  artifacts:
-    when: always
-    reports:
-      junit: e2e-api.xml
-
-# Misma prueba con la arquitectura de microservicios: las cuatro imagenes detras del gateway deben
-# pasar exactamente la misma coleccion end-to-end que el monolito.
+# Despliegue real en un cluster Kubernetes efimero (kind) dentro del runner: las cuatro imagenes detras
+# del gateway deben pasar la coleccion end-to-end.
 k8s:kind:microservicios:
   stage: deploy
   image: docker:27
@@ -332,7 +225,7 @@ k8s:kind:microservicios:
     - kubectl config set-cluster kind-smartbody --server="https://docker:$PUERTO" --insecure-skip-tls-verify=true
     - kubectl config unset clusters.kind-smartbody.certificate-authority-data
     - kubectl wait --for=condition=Ready node --all --timeout=180s
-    - REGISTRO="$CI_REGISTRY_IMAGE" VERSION="$VERSION" sh k8s/desplegar-microservicios.sh
+    - REGISTRO="$CI_REGISTRY_IMAGE" VERSION="$VERSION" sh k8s/desplegar.sh
     - curl -sf http://docker:30080/api/ping
     - curl -s -o /dev/null -w "%{http_code}\n" http://docker:30080/internal/usuarios | grep -q 404
     - kubectl -n smartbody get pods -o wide
@@ -351,20 +244,21 @@ k8s:kind:microservicios:
       junit: e2e-api-microservicios.xml
 
 # ---------------------------------------------------------------- publish
-# Sube exactamente el jar y el apk que pasaron las pruebas (no recompila).
+# Sube el apk que paso las pruebas (no recompila). Las imagenes de los servicios ya estan en el Container Registry.
 .publicar:
   stage: publish
-  extends: .backend
-  needs: [version, package:backend, build:android, test:android]
+  image: eclipse-temurin:17-jdk
+  cache:
+    key: maven
+    paths: [.m2/repository]
+  needs: [version, build:android, test:android, docker:servicios, k8s:kind:microservicios]
   script:
-    - $MVN -s ../devops/maven/settings.xml deploy:deploy-file
-        -DrepositoryId=gitlab -Durl=$GITLAB_MAVEN_URL
-        -DpomFile=pom.xml -Dfile=$(ls target/smartbody-backend-*.jar)
-    - $MVN -s ../devops/maven/settings.xml deploy:deploy-file
+    - echo "Publicando smartbody-android:$VERSION en $GITLAB_MAVEN_URL"
+    - ./services/mvnw -B -ntp -q -s devops/maven/settings.xml deploy:deploy-file
         -DrepositoryId=gitlab -Durl=$GITLAB_MAVEN_URL
         -DgroupId=com.smartbody -DartifactId=smartbody-android -Dversion=$VERSION -Dpackaging=apk
-        -Dfile=$(ls ../android/app/build/outputs/apk/release/*.apk)
-    - echo "Publicado com.smartbody:smartbody-backend:$VERSION y smartbody-android:$VERSION en $GITLAB_MAVEN_URL"
+        -Dfile=$(ls android/app/build/outputs/apk/release/*.apk)
+    - echo "Publicado smartbody-android:$VERSION en $GITLAB_MAVEN_URL"
 
 publish:snapshot:
   extends: .publicar
@@ -384,7 +278,7 @@ publish:release:
 release:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
-  needs: [version, publish:release, package:backend, build:android]
+  needs: [version, publish:release, package:servicios, build:android]
   interruptible: false
   rules:
     - if: $CI_COMMIT_BRANCH == "main" && $PUBLICAR_RELEASE == "true"
@@ -399,11 +293,9 @@ release:
         MAYOR=${VERSION%%.*}; RESTO=${VERSION#*.}; MENOR=${RESTO%%.*}; PARCHE=${RESTO#*.}
         SIGUIENTE="$MAYOR.$MENOR.$((PARCHE + 1))-SNAPSHOT"
         git config user.name "GitLab CI"; git config user.email "ci@smartbody.local"
-        (cd backend && ./mvnw -B -ntp -q versions:set -DnewVersion=$VERSION -DgenerateBackupPoms=false)
         (cd services && ./mvnw -B -ntp -q versions:set -DnewVersion=$VERSION -DprocessAllModules -DgenerateBackupPoms=false)
         git commit -am "Release v$VERSION"
         REF=$(git rev-parse HEAD)
-        (cd backend && ./mvnw -B -ntp -q versions:set -DnewVersion=$SIGUIENTE -DgenerateBackupPoms=false)
         (cd services && ./mvnw -B -ntp -q versions:set -DnewVersion=$SIGUIENTE -DprocessAllModules -DgenerateBackupPoms=false)
         git commit -am "Siguiente version de desarrollo $SIGUIENTE"
         git push -o ci.skip "https://oauth2:${GITLAB_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" HEAD:main
@@ -413,10 +305,8 @@ release:
     - echo "REF=$REF" > release.env
     - |
       release-cli create --name "Smartbody v$VERSION" --tag-name "v$VERSION" --ref "$REF" \
-        --description "Lanzamiento v$VERSION. Jar y APK en el Package Registry; imagenes del monolito y de los microservicios (auth, planes, progreso, admin) en el Container Registry, listas para desplegar con docker-compose o k8s/." \
-        --assets-link "{\"name\":\"smartbody-backend-$VERSION.jar\",\"url\":\"$GITLAB_MAVEN_URL/com/smartbody/smartbody-backend/$VERSION/smartbody-backend-$VERSION.jar\",\"link_type\":\"package\"}" \
+        --description "Lanzamiento v$VERSION. APK en el Package Registry; imagenes de auth, planes, progreso y admin en el Container Registry, listas para desplegar con docker-compose o k8s/." \
         --assets-link "{\"name\":\"smartbody-android-$VERSION.apk\",\"url\":\"$GITLAB_MAVEN_URL/com/smartbody/smartbody-android/$VERSION/smartbody-android-$VERSION.apk\",\"link_type\":\"package\"}" \
-        --assets-link "{\"name\":\"imagen backend:$VERSION\",\"url\":\"$CI_PROJECT_URL/container_registry?search=backend\",\"link_type\":\"image\"}" \
         --assets-link "{\"name\":\"imagen auth:$VERSION\",\"url\":\"$CI_PROJECT_URL/container_registry?search=auth\",\"link_type\":\"image\"}" \
         --assets-link "{\"name\":\"imagen planes:$VERSION\",\"url\":\"$CI_PROJECT_URL/container_registry?search=planes\",\"link_type\":\"image\"}" \
         --assets-link "{\"name\":\"imagen progreso:$VERSION\",\"url\":\"$CI_PROJECT_URL/container_registry?search=progreso\",\"link_type\":\"image\"}" \

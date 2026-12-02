@@ -1,9 +1,11 @@
 # Pipeline de lanzamiento de Smartbody (Etapa 5: gestion de lanzamientos).
 #
-# Fases: Version -> Build + Test (backend y Android en paralelo) -> Package -> Publish -> Release.
-#   - Cada push a main publica un SNAPSHOT en GitHub Packages (repositorio de artefactos).
+# Arquitectura: microservicios (auth, planes, progreso, admin) detras de Nginx como gateway.
+# Fases: Version -> Build + Test (servicios y Android en paralelo) -> Package -> Publish -> Release.
+#   - Cada push a main publica el APK SNAPSHOT en GitHub Packages (repositorio de artefactos).
 #   - "Run workflow" con publicar_release=true: publica la version oficial, la etiqueta en Git
-#     (vX.Y.Z), crea el GitHub Release con el jar y el APK, y deja todo listo para la Etapa 6.
+#     (vX.Y.Z), crea el GitHub Release con los jars de los servicios y el APK, y deja todo listo
+#     para la Etapa 6 (despliegue con Docker/Kubernetes).
 #
 # Corre integramente en los servidores de GitHub: no necesita Docker ni memoria del PC de desarrollo.
 # Equivalente para Jenkins: ver Jenkinsfile en la raiz del proyecto.
@@ -26,7 +28,7 @@ on:
         type: string
         default: ''
       api_base_url:
-        description: 'URL del backend que se compila dentro del APK (BuildConfig.API_BASE_URL)'
+        description: 'URL del gateway que se compila dentro del APK (BuildConfig.API_BASE_URL)'
         type: string
         default: 'http://10.0.2.2:8080/'
 
@@ -60,7 +62,7 @@ jobs:
           cache: maven
       - name: Calcular la version
         id: calcular
-        working-directory: backend
+        working-directory: services
         run: |
           POM=$($MVN -q help:evaluate -Dexpression=project.version -DforceStdout)
           if [ "${{ inputs.publicar_release }}" = "true" ]; then
@@ -75,13 +77,13 @@ jobs:
           echo "release=$RELEASE"  >> "$GITHUB_OUTPUT"
           echo "### Smartbody v$VERSION (release=$RELEASE)" >> "$GITHUB_STEP_SUMMARY"
 
-  backend:
-    name: Backend - Build, Test y Package
+  servicios:
+    name: Servicios - Build, Test y Package
     needs: version
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: backend
+        working-directory: services
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -90,7 +92,7 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Fijar version
-        run: $MVN versions:set -DnewVersion=${{ needs.version.outputs.version }} -DgenerateBackupPoms=false
+        run: $MVN versions:set -DnewVersion=${{ needs.version.outputs.version }} -DprocessAllModules -DgenerateBackupPoms=false
       - name: Build (compilar)
         run: $MVN -DskipTests compile
       - name: Test (JUnit)
@@ -99,15 +101,15 @@ jobs:
         if: always()
         uses: mikepenz/action-junit-report@v5
         with:
-          report_paths: backend/target/surefire-reports/TEST-*.xml
-          check_name: Pruebas backend (JUnit)
-      - name: Package (jar)
+          report_paths: services/*/target/surefire-reports/TEST-*.xml
+          check_name: Pruebas servicios (JUnit)
+      - name: Package (jars de auth, planes, progreso y admin)
         run: $MVN -DskipTests package
       - name: Guardar artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: backend-jar
-          path: backend/target/smartbody-backend-*.jar
+          name: servicios-jars
+          path: services/*/target/smartbody-*.jar
           if-no-files-found: error
 
   android:
@@ -146,7 +148,7 @@ jobs:
 
   publicar:
     name: Publish - GitHub Packages
-    needs: [version, backend, android]
+    needs: [version, servicios, android]
     # Solo main (push o ejecucion manual); los pull requests se quedan en Build + Test.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -164,17 +166,11 @@ jobs:
         with:
           path: artefactos
       - name: Fijar version
-        working-directory: backend
-        run: $MVN versions:set -DnewVersion=$VERSION -DgenerateBackupPoms=false
-      # Se publica exactamente el jar y el APK que pasaron las pruebas (no se recompila).
-      - name: Publicar jar del backend
-        working-directory: backend
-        run: |
-          $MVN -s ../devops/maven/settings.xml deploy:deploy-file \
-            -DrepositoryId=github -Durl=$PACKAGES_URL \
-            -DpomFile=pom.xml -Dfile=$(ls ../artefactos/backend-jar/smartbody-backend-*.jar)
+        working-directory: services
+        run: $MVN versions:set -DnewVersion=$VERSION -DprocessAllModules -DgenerateBackupPoms=false
+      # Se publica exactamente el APK que paso las pruebas (no se recompila).
       - name: Publicar APK de Android
-        working-directory: backend
+        working-directory: services
         run: |
           $MVN -s ../devops/maven/settings.xml deploy:deploy-file \
             -DrepositoryId=github -Durl=$PACKAGES_URL \
@@ -184,8 +180,8 @@ jobs:
         run: |
           {
             echo "## Artefactos publicados en GitHub Packages"
-            echo "- com.smartbody:smartbody-backend:$VERSION (jar)"
             echo "- com.smartbody:smartbody-android:$VERSION (apk)"
+            echo "- Jars de los servicios (auth, planes, progreso, admin) en el Release"
             echo "- Repositorio: $PACKAGES_URL"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -217,16 +213,16 @@ jobs:
           SIGUIENTE="$MAYOR.$MENOR.$((PARCHE + 1))-SNAPSHOT"
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          (cd backend && $MVN versions:set -DnewVersion=$VERSION -DgenerateBackupPoms=false)
+          (cd services && $MVN versions:set -DnewVersion=$VERSION -DprocessAllModules -DgenerateBackupPoms=false)
           git commit -am "Release v$VERSION"
           git tag -a "v$VERSION" -m "Smartbody v$VERSION"
-          (cd backend && $MVN versions:set -DnewVersion=$SIGUIENTE -DgenerateBackupPoms=false)
+          (cd services && $MVN versions:set -DnewVersion=$SIGUIENTE -DprocessAllModules -DgenerateBackupPoms=false)
           git commit -am "Siguiente version de desarrollo $SIGUIENTE"
           git push origin HEAD:main "v$VERSION"
       - name: Crear GitHub Release con los artefactos
         run: |
           gh release create "v$VERSION" \
-            artefactos/backend-jar/smartbody-backend-*.jar \
+            $(find artefactos/servicios-jars -name '*.jar') \
             artefactos/android-apk/*.apk \
             --title "Smartbody v$VERSION" --generate-notes
           echo "## Release v$VERSION creado: listo para la Etapa 6 (Docker/Kubernetes)" >> "$GITHUB_STEP_SUMMARY"

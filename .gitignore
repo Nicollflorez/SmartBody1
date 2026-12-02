@@ -1,11 +1,11 @@
 # --- Claves y secretos (NUNCA subir al repositorio) ---
-backend/keys/
+keys/
 *.pem
 *.env
 .env
 
 # --- Backend (Maven) ---
-backend/target/
+
 services/*/target/
 services/*/keys/
 

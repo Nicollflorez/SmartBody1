@@ -2,14 +2,14 @@
 groups:
   - name: smartbody
     rules:
-      - alert: BackendCaido
-        expr: up{job="smartbody-backend"} == 0
+      - alert: ServicioCaido
+        expr: up{job="smartbody-servicios"} == 0
         for: 1m
         labels:
           severidad: critica
         annotations:
-          resumen: "El backend de Smartbody no responde"
-          descripcion: "Prometheus no consigue raspar /actuator/prometheus desde hace 1 minuto."
+          resumen: "El servicio {{ $labels.servicio }} de Smartbody no responde"
+          descripcion: "Prometheus no consigue raspar /actuator/prometheus de {{ $labels.servicio }} desde hace 1 minuto."
 
       - alert: ErroresHttpElevados
         expr: |

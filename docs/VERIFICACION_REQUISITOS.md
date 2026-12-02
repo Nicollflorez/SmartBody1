@@ -1,5 +1,7 @@
 # Verificacion de requisitos — Smartbody
 
+> **Nota de historial:** este documento registra las pruebas y la planificacion hechas cuando el backend era un monolito (`backend/`). La arquitectura actual es de microservicios (`services/`); las cifras y los casos siguen siendo la evidencia de esa etapa. Ver [README](../README.md) para el estado actual.
+
 Fecha: 16 de septiembre de 2026.
 
 Fuentes: documento *Especificacion de requisitos IEEE 830 (enfoque agil)* y criterios de aceptacion

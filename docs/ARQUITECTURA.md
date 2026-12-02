@@ -29,7 +29,7 @@
                         │  Authorization: Bearer <JWT>
                         ▼
 ┌──────────────────────────────────────────────┐
-│                   BACKEND                    │
+│                 SERVICIOS                    │
 │                                              │
 │   SECURITY                                   │
 │     JwtAuthenticationFilter → JwtService     │
@@ -40,6 +40,7 @@
 │                  de negocio      JPA         │
 │                                              │
 │   EXCEPTION: respuestas de error uniformes   │
+│   (un servicio por dominio, tras el gateway) │
 └───────────────────────┬──────────────────────┘
                         │ JDBC
                         ▼

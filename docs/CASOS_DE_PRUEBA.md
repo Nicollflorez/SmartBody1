@@ -1,5 +1,7 @@
 # Casos de prueba
 
+> **Nota de historial:** este documento registra las pruebas y la planificacion hechas cuando el backend era un monolito (`backend/`). La arquitectura actual es de microservicios (`services/`); las cifras y los casos siguen siendo la evidencia de esa etapa. Ver [README](../README.md) para el estado actual.
+
 Entorno de ejecucion de las pruebas:
 
 - Backend Spring Boot en `http://localhost:8080`

@@ -1,5 +1,6 @@
-# Variante monolito: la infraestructura comun (k8s/comun) mas el backend de Spring Boot.
-#   kubectl apply -k k8s/base   (o k8s/desplegar.sh, que ademas crea los ConfigMaps y el Secret de claves)
+# Smartbody en microservicios: reutiliza la infraestructura comun (k8s/comun: namespace, secretos, MySQL, Nginx como gateway y
+# monitoreo) y define los cuatro servicios (auth, planes, progreso, admin).
+#   k8s/desplegar.sh   (crea los ConfigMaps/Secrets y aplica este kustomization)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -7,8 +8,9 @@ namespace: smartbody
 
 resources:
   - ../comun
-  - backend.yaml
+  - servicios.yaml
 
 labels:
   - pairs:
       app.kubernetes.io/part-of: smartbody
+      app.kubernetes.io/variant: microservicios

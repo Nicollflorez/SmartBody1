@@ -13,7 +13,7 @@ guarda el JWT y lo envia en cada peticion protegida:
 Authorization: Bearer <token>
 ```
 
-El token se firma con **RS256** (clave privada RSA que solo existe en el backend) y
+El token se firma con **RS256** (clave privada RSA que solo existe en el servicio auth) y
 las contrasenas se almacenan con **BCrypt**.
 
 ## Codigos de estado
@@ -389,7 +389,7 @@ Respuesta `200`:
 - No guarda la conversacion en el servidor. La aplicacion la conserva en memoria durante la sesion y
   la borra al cerrar sesion o al iniciar con otro usuario.
 - Esta detras de la interfaz `AgenteConversacional`: un agente de IA puede reemplazarlo desde el
-  backend (sin exponer claves en la aplicacion) sin cambiar el endpoint.
+  servidor (sin exponer claves en la aplicacion) sin cambiar el endpoint.
 
 ---
 
@@ -458,7 +458,7 @@ usuario no ha completado su perfil o si la cuenta es de administrador.
 
 ### Cuenta de administrador
 
-No hay administrador en los scripts SQL. El backend lo crea al arrancar si se definen estas
+No hay administrador en los scripts SQL. El servicio auth lo crea al arrancar si se definen estas
 variables de entorno; la contrasena nunca queda en el codigo:
 
 | Variable | Descripcion |

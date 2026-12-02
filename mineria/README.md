@@ -14,7 +14,7 @@ que podria tardar un usuario en alcanzar su peso objetivo.
 ```text
 mineria/
 ├── GeneradorDataset.java          Genera el dataset sintetico de 100.000 filas (CSV y ARFF)
-├── sql/01_dataset_predictivo.sql  Crea smartbody_mineria.dataset_predictivo y carga el CSV
+├── sql/01_dataset_predictivo.sql  Crea smartbody_db.dataset_predictivo y carga el CSV
 ├── herramientas/
 │   ├── InformeCalidadArff.java    Informe de calidad de datos (Fase 2)
 │   ├── LimpiezaDataset.java       Preparacion de datos (Fase 3)
@@ -37,7 +37,7 @@ cd c:\proyects\SmartBody\mineria
 # 1. Generar el dataset sintetico (semilla 42, siempre el mismo resultado)
 java GeneradorDataset.java datos
 
-# 2. Cargar en MariaDB (base smartbody_mineria, separada de las bases de la aplicacion)
+# 2. Cargar en MariaDB (base smartbody_db, separada de las bases de la aplicacion)
 Get-Content sql\01_dataset_predictivo.sql -Raw | & "C:\xampp\mysql\bin\mysql.exe" -u root --local-infile=1
 
 # 3. Informe de calidad del dataset original (Fase 2)

@@ -1,4 +1,4 @@
-RESULTADOS DE MODELOS - SmartBody (regresion de semanas_estimadas)
+.RESULTADOS DE MODELOS - SmartBody (regresion de semanas_estimadas)
 Validacion cruzada: 10 particiones, semilla 42, 90000 filas (dataset limpio).
 
 == Tabla comparativa ==

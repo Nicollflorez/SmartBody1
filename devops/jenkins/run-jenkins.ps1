@@ -4,7 +4,7 @@
 #
 # - Descarga la ultima version LTS de jenkins.war la primera vez.
 # - JENKINS_HOME queda en devops\jenkins\home (ignorado por git).
-# - Puerto 8090 para no chocar con el backend (8080).
+# - Puerto 8090 para no chocar con el gateway (8080).
 # - Exporta ANDROID_HOME para que el pipeline compile la app sin local.properties.
 #
 # Requisitos: JDK 17 en el PATH y el SDK de Android instalado por Android Studio.

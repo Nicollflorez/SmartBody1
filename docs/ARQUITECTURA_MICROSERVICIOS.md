@@ -1,7 +1,6 @@
 # Arquitectura de microservicios
 
-Evolucion del backend monolitico (`backend/`, entregable de la Etapa 5, que se conserva) a
-cuatro microservicios en `services/`, desplegados con la misma infraestructura de las Etapas
+Arquitectura actual de Smartbody: cuatro microservicios en `services/`, que sustituyeron al backend monolitico de la Etapa 5 (la evolucion se describe mas abajo). Se despliegan con la misma infraestructura de las Etapas
 6-8 (Docker, Kubernetes, Nginx, Prometheus/Grafana). La aplicacion Android **no cambia**: Nginx
 actua como API gateway y conserva todas las rutas.
 
@@ -78,9 +77,9 @@ servicios y el endpoint `/api/ping`.
 
 - Una imagen por servicio (`registry.gitlab.com/nicollflorez/smartbody/<servicio>`), construida
   por el pipeline con Kaniko.
-- `docker-compose.microservicios.yml`: MySQL (3 esquemas), 4 servicios, Nginx gateway,
+- `docker-compose.yml`: MySQL (3 esquemas), 4 servicios, Nginx gateway,
   Prometheus y Grafana.
-- `k8s/microservicios/`: un Deployment + Service por microservicio, el gateway como NodePort
+- `k8s/base/`: un Deployment + Service por microservicio, el gateway como NodePort
   30080 y el resto de la infraestructura reutilizada; `k8s/kind` del pipeline despliega esta
   variante y ejecuta la **misma coleccion end-to-end** de la Etapa 4: la aplicacion debe
   comportarse igual que el monolito.
@@ -91,8 +90,8 @@ servicios y el endpoint `/api/ping`.
 
 | Escenario | Comando |
 |-----------|---------|
-| Servidor con Docker | `cp .env.example .env` y `docker compose -f docker-compose.microservicios.yml up -d` → API en `http://<host>/`, Grafana en `:3000` |
-| Cluster Kubernetes | `VERSION=1.0.4-SNAPSHOT k8s/desplegar-microservicios.sh` → API en `:30080`, Grafana en `:30300` |
+| Servidor con Docker | `cp .env.example .env` y `docker compose -f docker-compose.yml up -d` → API en `http://<host>/`, Grafana en `:3000` |
+| Cluster Kubernetes | `VERSION=1.0.4-SNAPSHOT k8s/desplegar.sh` → API en `:30080`, Grafana en `:30300` |
 | Desarrollo local (sin Docker) | Cargar `database/microservicios/*.sql` en MySQL, `cd services && ./mvnw package`, y arrancar cada jar con `SERVER_PORT` 8081-8084, `SMARTBODY_INTERNAL_TOKEN` y `SMARTBODY_KEYS_DIR` (auth genera las claves; los demas apuntan a una carpeta con `public_key.pem`) |
 
 Pruebas: `cd services && ./mvnw test` (88 pruebas: JWT, registro y login, perfil con llamadas a

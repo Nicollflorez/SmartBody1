@@ -1,5 +1,7 @@
 # Planificacion en Trello (Etapa 1)
 
+> **Nota de historial:** este documento registra las pruebas y la planificacion hechas cuando el backend era un monolito (`backend/`). La arquitectura actual es de microservicios (`services/`); las cifras y los casos siguen siendo la evidencia de esa etapa. Ver [README](../README.md) para el estado actual.
+
 Tablero **Smartbody** en Trello con el ciclo de vida completo del proyecto. Esta pagina es la
 guia para crearlo: las listas, las tarjetas (con etiquetas y lista de verificacion) y como
 enlazarlas con GitLab. Cuando el tablero exista, enlazarlo aqui:

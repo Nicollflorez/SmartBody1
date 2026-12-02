@@ -7,7 +7,7 @@ spring:
     name: smartbody-auth
 
   datasource:
-    url: jdbc:mysql://${SMARTBODY_DB_HOST:localhost}:${SMARTBODY_DB_PORT:3306}/${SMARTBODY_DB_NAME:smartbody_auth}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+    url: jdbc:mysql://${SMARTBODY_DB_HOST:localhost}:${SMARTBODY_DB_PORT:3306}/${SMARTBODY_DB_NAME:smartbody_db}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
     username: ${SMARTBODY_DB_USER:root}
     password: ${SMARTBODY_DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver

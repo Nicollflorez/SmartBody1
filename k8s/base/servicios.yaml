@@ -66,7 +66,7 @@ spec:
                 name: smartbody-admin
           env:
             - name: SMARTBODY_DB_NAME
-              value: smartbody_auth
+              value: smartbody_db
             - name: SMARTBODY_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -147,7 +147,7 @@ spec:
                 name: servicios-config
           env:
             - name: SMARTBODY_DB_NAME
-              value: smartbody_planes
+              value: smartbody_db
             - name: SMARTBODY_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -231,7 +231,7 @@ spec:
                 name: servicios-config
           env:
             - name: SMARTBODY_DB_NAME
-              value: smartbody_progreso
+              value: smartbody_db
             - name: SMARTBODY_DB_PASSWORD
               valueFrom:
                 secretKeyRef:

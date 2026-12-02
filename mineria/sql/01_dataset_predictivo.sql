@@ -5,10 +5,10 @@
 --   mysql -u root --local-infile=1 < sql/01_dataset_predictivo.sql
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS smartbody_mineria
+CREATE DATABASE IF NOT EXISTS smartbody_db
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
-USE smartbody_mineria;
+USE smartbody_db;
 
 DROP TABLE IF EXISTS dataset_predictivo;
 CREATE TABLE dataset_predictivo (
