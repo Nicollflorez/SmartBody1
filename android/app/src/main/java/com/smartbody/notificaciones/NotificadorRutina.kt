@@ -65,6 +65,33 @@ class NotificadorRutina(contexto: Context) {
         NotificationManagerCompat.from(contexto).cancel(ID_NOTIFICACION)
     }
 
+    /**
+     * Muestra un aviso del servidor (peso, objetivo, ajustes, rutina o plan) como notificacion del sistema.
+     * Cada aviso tiene su propio id para que no se reemplacen entre si.
+     */
+    fun mostrarAviso(idAviso: Long, titulo: String, mensaje: String) {
+        if (!tienePermiso()) return
+        val intent = Intent(contexto, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val alPulsar = PendingIntent.getActivity(
+            contexto, idAviso.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notificacion = NotificationCompat.Builder(contexto, CANAL)
+            .setSmallIcon(R.drawable.ic_notificacion)
+            .setContentTitle(titulo)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(mensaje))
+            .setContentText(mensaje)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(alPulsar)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(contexto).notify(ID_AVISO_BASE + (idAviso % 100_000).toInt(), notificacion)
+        } catch (_: SecurityException) {
+            // El usuario retiro el permiso justo antes de mostrarla.
+        }
+    }
+
     fun mostrar() {
         if (!tienePermiso()) return
         // Abre la aplicacion desde cero: el splash decide entre el login y el inicio con la tarjeta de renovacion.
@@ -107,6 +134,7 @@ class NotificadorRutina(contexto: Context) {
         private const val CANAL = "recordatorios"
         private const val TAREA = "recordatorio_renovar_rutina"
         private const val ID_NOTIFICACION = 1
+        private const val ID_AVISO_BASE = 1000
         private const val CLAVE_PERMISO_SOLICITADO = "permiso_solicitado"
     }
 }

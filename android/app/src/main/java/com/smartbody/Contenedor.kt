@@ -5,6 +5,7 @@ import com.smartbody.model.repository.AdminRepository
 import com.smartbody.model.repository.AgentesRepository
 import com.smartbody.model.repository.AuthRepository
 import com.smartbody.model.repository.ChatRepository
+import com.smartbody.model.repository.NotificacionesRepository
 import com.smartbody.model.repository.NutricionRepository
 import com.smartbody.model.repository.PerfilRepository
 import com.smartbody.model.repository.PrediccionRepository
@@ -52,4 +53,6 @@ class Contenedor(contexto: Context) {
     val prediccionRepository: PrediccionRepository by lazy { PrediccionRepository(api) }
 
     val agentesRepository: AgentesRepository by lazy { AgentesRepository(api) }
+
+    val notificacionesRepository: NotificacionesRepository by lazy { NotificacionesRepository(api) }
 }

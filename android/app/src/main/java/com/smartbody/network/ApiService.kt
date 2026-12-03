@@ -19,6 +19,7 @@ import com.smartbody.model.dto.PerfilDto
 import com.smartbody.model.dto.PerfilRequest
 import com.smartbody.model.dto.PlanNutricionalDto
 import com.smartbody.model.dto.AjusteDto
+import com.smartbody.model.dto.NotificacionDto
 import com.smartbody.model.dto.SesionDto
 import com.smartbody.model.dto.SesionRequest
 import com.smartbody.model.dto.PrediccionDto
@@ -186,4 +187,9 @@ interface ApiService {
 
     @GET("api/routines/sesiones")
     suspend fun historialSesiones(): Response<List<SesionDto>>
+
+    // --- Notificaciones: avisos de peso, objetivo, ajustes, rutina y plan ---
+
+    @GET("api/notificaciones/pendientes-dispositivo")
+    suspend fun pendientesDispositivo(): Response<List<NotificacionDto>>
 }
