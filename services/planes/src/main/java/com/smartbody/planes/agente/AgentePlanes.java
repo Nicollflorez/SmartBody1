@@ -36,6 +36,8 @@ import java.util.Set;
 @Component
 public class AgentePlanes implements AgenteAdaptativo<PercepcionPlanes, DecisionPlanes> {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AgentePlanes.class);
+
     public static final String NOMBRE = "PLANES";
     static final String RAZON_SALUD = "Tienes una restricción de salud que requiere valoración médica. "
             + "No proponemos cambios automáticos: consulta a tu profesional de salud.";
@@ -152,6 +154,8 @@ public class AgentePlanes implements AgenteAdaptativo<PercepcionPlanes, Decision
             return guardado;
         });
         metricas.decision(NOMBRE, d.estado(), d.accion().name());
+        log.info("[AGENTE PLANES] usuario={} estado={} accion={} bloqueada={} razon={}",
+                d.usuarioId(), d.estado(), d.accion(), d.bloqueada(), d.razon());
         metricas.ajuste(estadoInicial.name());
         if (d.bloqueada()) {
             avisos.avisar(d.usuarioId(), "AJUSTE_BLOQUEADO", "Consulta a tu profesional de salud", d.razon());

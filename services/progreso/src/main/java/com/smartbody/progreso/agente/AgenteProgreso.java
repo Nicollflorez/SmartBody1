@@ -177,6 +177,10 @@ public class AgenteProgreso implements AgenteAdaptativo<PercepcionProgreso, Deci
         });
         String accion = d.mensajeUsuario() != null ? ACCION_RECORDATORIO : d.informar() ? TIPO_INFORME : "NINGUNA";
         metricas.decision(NOMBRE, d.estado().name(), accion);
+        log.info("[AGENTE PROGRESO] usuario={} estado={} ratio={} factor={} semanasAjustadas={} accion={}",
+                d.usuarioId(), d.estado(), String.format(java.util.Locale.US, "%.3f", d.ratio()),
+                String.format(java.util.Locale.US, "%.3f", d.factorNuevo()),
+                String.format(java.util.Locale.US, "%.1f", d.semanasAjustadas()), accion);
         if (d.informar()) {
             enviarInforme(d);
         }
